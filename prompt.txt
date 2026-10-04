@@ -1,0 +1,13 @@
+make these changes/updates
+
+1. make it mobile friendly/resposive, if nav is full, make it a hamburger drop down menu
+2. make it more minimalist, add icons not emojis
+3. make the styling good like more modern
+4. also i cant delete volunteers it shows
+AdminVolunteers.jsx:9 
+ POST http://localhost:5173/api/volunteers 404 (Not Found)
+callApi	@	AdminVolunteers.jsx:9
+await in callApi		
+(anonymous)	@	AdminVolunteers.jsx:70
+(anonymous)	@	AdminVolunteers.jsx:144
+5. also how to delete the entire inputs if i want to start new entries
