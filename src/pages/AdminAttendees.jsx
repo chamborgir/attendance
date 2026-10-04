@@ -1,5 +1,14 @@
 import { useMemo, useState } from "react";
-import { FilterBar, SortTh, logMatches, useSort } from "../lib/table.jsx";
+import {
+    FilterBar,
+    MoreButton,
+    SortSelect,
+    SortTh,
+    logMatches,
+    usePaging,
+    useSort,
+} from "../lib/table.jsx";
+import { SearchInput } from "../lib/ui.jsx";
 
 const GETTERS = {
     no: (p) => p.participant_no,
@@ -8,6 +17,14 @@ const GETTERS = {
     email: (p) => p.email,
     paid: (p) => Number(p.is_paid),
 };
+
+const COLUMNS = [
+    { id: "no", label: "number" },
+    { id: "name", label: "name" },
+    { id: "school", label: "school" },
+    { id: "email", label: "email" },
+    { id: "paid", label: "paid" },
+];
 
 export default function AdminAttendees({
     people,
@@ -18,7 +35,7 @@ export default function AdminAttendees({
 }) {
     const [q, setQ] = useState("");
     const [show, setShow] = useState("all"); // all | recorded | missing
-    const { sort, toggle, sortRows } = useSort("no");
+    const { sort, setSort, toggle, sortRows } = useSort("no");
 
     // participants who have at least one scan matching the day / session / time in-out filters
     const matchedIds = useMemo(
@@ -44,33 +61,39 @@ export default function AdminAttendees({
         return sortRows(filtered, GETTERS);
     }, [people, q, show, matchedIds, sort]); // eslint-disable-line react-hooks/exhaustive-deps
 
+    const { visible, remaining, more } = usePaging(
+        rows,
+        `${q}|${show}|${filters.day}|${filters.session}|${filters.action}|${sort.key}|${sort.dir}`,
+    );
+
     return (
         <section>
-            <input
-                className="search"
-                placeholder="Search by number, name, school or email"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-            />
-
-            <FilterBar filters={filters} setFilters={setFilters}>
-                <select
-                    value={show}
-                    onChange={(e) => setShow(e.target.value)}
-                    aria-label="Attendance status"
-                >
-                    <option value="all">Everyone</option>
-                    <option value="recorded">Has a matching scan</option>
-                    <option value="missing">No matching scan</option>
-                </select>
-            </FilterBar>
+            <div className="toolbar">
+                <SearchInput
+                    value={q}
+                    onChange={setQ}
+                    placeholder="Search name, school, email"
+                />
+                <FilterBar filters={filters} setFilters={setFilters}>
+                    <select
+                        value={show}
+                        onChange={(e) => setShow(e.target.value)}
+                        aria-label="Attendance status"
+                    >
+                        <option value="all">Everyone</option>
+                        <option value="recorded">Has a matching scan</option>
+                        <option value="missing">No matching scan</option>
+                    </select>
+                </FilterBar>
+                <SortSelect columns={COLUMNS} sort={sort} setSort={setSort} />
+            </div>
 
             <p className="muted count">
                 Showing {rows.length} of {people.length}
             </p>
 
             <div className="scroll">
-                <table>
+                <table className="table-cards">
                     <thead>
                         <tr>
                             <SortTh id="no" sort={sort} toggle={toggle}>
@@ -96,15 +119,17 @@ export default function AdminAttendees({
                         </tr>
                     </thead>
                     <tbody>
-                        {rows.map((p) => (
+                        {visible.map((p) => (
                             <tr key={p.id}>
-                                <td>
+                                <td data-label="No.">
                                     <b>{p.participant_no}</b>
                                 </td>
-                                <td>{p.full_name}</td>
-                                <td>{p.school}</td>
-                                <td className="muted">{p.email}</td>
-                                <td className="tick">
+                                <td data-label="Name">{p.full_name}</td>
+                                <td data-label="School">{p.school}</td>
+                                <td data-label="Email" className="muted">
+                                    {p.email}
+                                </td>
+                                <td data-label="Paid" className="tick">
                                     <input
                                         type="checkbox"
                                         checked={p.is_paid}
@@ -118,7 +143,7 @@ export default function AdminAttendees({
                         ))}
                         {rows.length === 0 && (
                             <tr>
-                                <td colSpan={5} className="muted">
+                                <td colSpan={5} className="empty">
                                     No attendees match these filters.
                                 </td>
                             </tr>
@@ -126,6 +151,7 @@ export default function AdminAttendees({
                     </tbody>
                 </table>
             </div>
+            <MoreButton remaining={remaining} onClick={more} />
         </section>
     );
 }

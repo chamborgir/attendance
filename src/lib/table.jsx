@@ -1,4 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import {
+    ArrowDown,
+    ArrowUp,
+    ChevronsUpDown,
+    LogIn,
+    LogOut,
+} from "lucide-react";
 
 /* ---------- sorting ---------- */
 
@@ -31,7 +38,7 @@ export function useSort(key, dir = "asc") {
         });
     };
 
-    return { sort, toggle, sortRows };
+    return { sort, setSort, toggle, sortRows };
 }
 
 export function SortTh({ id, sort, toggle, className, children }) {
@@ -41,15 +48,57 @@ export function SortTh({ id, sort, toggle, className, children }) {
             ? "ascending"
             : "descending"
         : "none";
+    const Icon = !active
+        ? ChevronsUpDown
+        : sort.dir === "asc"
+          ? ArrowUp
+          : ArrowDown;
     return (
         <th aria-sort={ariaSort} className={className}>
             <button className="sort" onClick={() => toggle(id)}>
                 {children}
-                <span className="arrow">
-                    {active ? (sort.dir === "asc" ? "↑" : "↓") : ""}
-                </span>
+                <Icon size={14} aria-hidden="true" />
             </button>
         </th>
+    );
+}
+
+// Phones show cards instead of a table, so sorting moves to this control.
+export function SortSelect({ columns, sort, setSort }) {
+    const Dir = sort.dir === "asc" ? ArrowUp : ArrowDown;
+    return (
+        <div className="sort-mobile">
+            <select
+                value={sort.key}
+                aria-label="Sort by"
+                onChange={(e) =>
+                    setSort({ key: e.target.value, dir: sort.dir })
+                }
+            >
+                {columns.map((c) => (
+                    <option key={c.id} value={c.id}>
+                        Sort by {c.label}
+                    </option>
+                ))}
+            </select>
+            <button
+                type="button"
+                className="icon-btn"
+                aria-label={
+                    sort.dir === "asc"
+                        ? "Ascending, switch to descending"
+                        : "Descending, switch to ascending"
+                }
+                onClick={() =>
+                    setSort({
+                        key: sort.key,
+                        dir: sort.dir === "asc" ? "desc" : "asc",
+                    })
+                }
+            >
+                <Dir size={18} aria-hidden="true" />
+            </button>
+        </div>
     );
 }
 
@@ -72,7 +121,7 @@ export function FilterBar({ filters, setFilters, children }) {
                 onChange={set("session")}
                 aria-label="Session"
             >
-                <option value="all">Morning and afternoon</option>
+                <option value="all">All sessions</option>
                 <option value="morning">Morning</option>
                 <option value="afternoon">Afternoon</option>
             </select>
@@ -95,14 +144,54 @@ export const logMatches = (l, f) =>
     (f.session === "all" || l.session === f.session) &&
     (f.action === "all" || l.action === f.action);
 
-/* ---------- helpers ---------- */
+/* ---------- show 100 rows at a time ---------- */
 
-export const actionText = (a) => (a === "time_in" ? "Time in" : "Time out");
+export function usePaging(rows, resetKey, step = 100) {
+    const [limit, setLimit] = useState(step);
+    useEffect(() => {
+        setLimit(step);
+    }, [resetKey, step]);
+    return {
+        visible: rows.slice(0, limit),
+        remaining: Math.max(0, rows.length - limit),
+        more: () => setLimit((l) => l + step),
+    };
+}
+
+export function MoreButton({ remaining, onClick }) {
+    if (!remaining) return null;
+    return (
+        <button className="btn more" onClick={onClick}>
+            Show more ({remaining} left)
+        </button>
+    );
+}
+
+/* ---------- display helpers ---------- */
+
+export const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
+
+export function ActionBadge({ action }) {
+    const isIn = action === "time_in";
+    return (
+        <span className="badge">
+            {isIn ? <LogIn size={14} /> : <LogOut size={14} />}
+            {isIn ? "Time in" : "Time out"}
+        </span>
+    );
+}
 
 export const formatTime = (iso) =>
     new Date(iso).toLocaleString([], {
         month: "short",
         day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        second: "2-digit",
+    });
+
+export const formatClock = (iso) =>
+    new Date(iso).toLocaleTimeString([], {
         hour: "numeric",
         minute: "2-digit",
         second: "2-digit",

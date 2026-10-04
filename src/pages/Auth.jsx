@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { LoaderCircle, LogIn, QrCode, UserPlus } from "lucide-react";
 import { supabase } from "../supabase";
+import { Notice } from "../lib/ui.jsx";
 
 export default function Auth() {
     const [mode, setMode] = useState("register");
@@ -9,47 +11,50 @@ export default function Auth() {
         email: "",
         password: "",
     });
-    const [msg, setMsg] = useState("");
+    const [msg, setMsg] = useState(null);
     const [busy, setBusy] = useState(false);
     const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+    const register = mode === "register";
 
     const submit = async (e) => {
         e.preventDefault();
         setBusy(true);
-        setMsg("");
+        setMsg(null);
         const creds = { email: f.email.trim(), password: f.password };
-        const { data, error } =
-            mode === "register"
-                ? await supabase.auth.signUp({
-                      ...creds,
-                      options: {
-                          data: {
-                              full_name: f.name.trim(),
-                              school: f.school.trim(),
-                          },
+        const { data, error } = register
+            ? await supabase.auth.signUp({
+                  ...creds,
+                  options: {
+                      data: {
+                          full_name: f.name.trim(),
+                          school: f.school.trim(),
                       },
-                  })
-                : await supabase.auth.signInWithPassword(creds);
+                  },
+              })
+            : await supabase.auth.signInWithPassword(creds);
         setBusy(false);
-        if (error) return setMsg(error.message);
-        if (mode === "register" && !data.session)
-            setMsg(
-                "Account created. Check your email to confirm, then sign in.",
-            );
+        if (error) return setMsg({ kind: "error", text: error.message });
+        if (register && !data.session)
+            setMsg({
+                kind: "ok",
+                text: "Account created. Check your email to confirm, then sign in.",
+            });
     };
 
     return (
-        <div className="narrow pad">
-            <h1>
-                {mode === "register" ? "Register for the event" : "Sign in"}
-            </h1>
-            <p className="muted">
-                {mode === "register"
-                    ? "You will get a participant number and a QR code to scan at each session."
+        <div className="auth">
+            <div className="logo">
+                <QrCode size={26} aria-hidden="true" />
+            </div>
+            <h1>{register ? "Register for the event" : "Welcome back"}</h1>
+            <p className="muted lead">
+                {register
+                    ? "Get your participant number and QR code to scan at every session."
                     : "Sign in to see your QR code."}
             </p>
-            <form onSubmit={submit}>
-                {mode === "register" && (
+
+            <form className="card" onSubmit={submit}>
+                {register && (
                     <>
                         <label>
                             Full name
@@ -67,7 +72,6 @@ export default function Auth() {
                                 value={f.school}
                                 onChange={set("school")}
                                 autoComplete="organization"
-                                placeholder="e.g. University of the Philippines"
                             />
                         </label>
                     </>
@@ -91,33 +95,41 @@ export default function Auth() {
                         value={f.password}
                         onChange={set("password")}
                         autoComplete={
-                            mode === "register"
-                                ? "new-password"
-                                : "current-password"
+                            register ? "new-password" : "current-password"
                         }
                     />
                 </label>
                 <button className="primary" disabled={busy}>
+                    {busy ? (
+                        <LoaderCircle
+                            size={18}
+                            className="spin"
+                            aria-hidden="true"
+                        />
+                    ) : register ? (
+                        <UserPlus size={18} aria-hidden="true" />
+                    ) : (
+                        <LogIn size={18} aria-hidden="true" />
+                    )}
                     {busy
-                        ? "Please wait…"
-                        : mode === "register"
+                        ? "Please wait"
+                        : register
                           ? "Create account"
                           : "Sign in"}
                 </button>
+                {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
             </form>
-            {msg && <p className="notice">{msg}</p>}
-            <p className="muted">
-                {mode === "register"
-                    ? "Already registered?"
-                    : "Need an account?"}{" "}
+
+            <p className="muted center">
+                {register ? "Already registered?" : "Need an account?"}{" "}
                 <button
                     className="link"
                     onClick={() => {
-                        setMode(mode === "register" ? "login" : "register");
-                        setMsg("");
+                        setMode(register ? "login" : "register");
+                        setMsg(null);
                     }}
                 >
-                    {mode === "register" ? "Sign in" : "Register"}
+                    {register ? "Sign in" : "Register"}
                 </button>
             </p>
         </div>

@@ -1,17 +1,33 @@
 import { useMemo, useState } from "react";
+import { Download } from "lucide-react";
 import {
+    ActionBadge,
     FilterBar,
+    MoreButton,
+    SortSelect,
     SortTh,
-    actionText,
+    cap,
     downloadCsv,
     formatTime,
     logMatches,
+    usePaging,
     useSort,
 } from "../lib/table.jsx";
+import { SearchInput } from "../lib/ui.jsx";
+
+const COLUMNS = [
+    { id: "time", label: "time" },
+    { id: "no", label: "number" },
+    { id: "name", label: "name" },
+    { id: "school", label: "school" },
+    { id: "day", label: "day" },
+    { id: "session", label: "session" },
+    { id: "action", label: "time in or out" },
+];
 
 export default function AdminLog({ logs, byId, filters, setFilters }) {
     const [q, setQ] = useState("");
-    const { sort, toggle, sortRows } = useSort("time", "desc");
+    const { sort, setSort, toggle, sortRows } = useSort("time", "desc");
 
     const getters = useMemo(
         () => ({
@@ -38,6 +54,11 @@ export default function AdminLog({ logs, byId, filters, setFilters }) {
         });
         return sortRows(filtered, getters);
     }, [logs, byId, q, filters, getters, sort]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const { visible, remaining, more } = usePaging(
+        rows,
+        `${q}|${filters.day}|${filters.session}|${filters.action}|${sort.key}|${sort.dir}`,
+    );
 
     const exportCsv = () =>
         downloadCsv("attendance.csv", [
@@ -66,25 +87,27 @@ export default function AdminLog({ logs, byId, filters, setFilters }) {
 
     return (
         <section>
-            <input
-                className="search"
-                placeholder="Search by number, name or school"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-            />
-
-            <FilterBar filters={filters} setFilters={setFilters}>
-                <button onClick={exportCsv} disabled={!rows.length}>
-                    Export CSV
-                </button>
-            </FilterBar>
+            <div className="toolbar">
+                <SearchInput
+                    value={q}
+                    onChange={setQ}
+                    placeholder="Search name, number, school"
+                />
+                <FilterBar filters={filters} setFilters={setFilters}>
+                    <button onClick={exportCsv} disabled={!rows.length}>
+                        <Download size={18} aria-hidden="true" />
+                        Export CSV
+                    </button>
+                </FilterBar>
+                <SortSelect columns={COLUMNS} sort={sort} setSort={setSort} />
+            </div>
 
             <p className="muted count">
                 Showing {rows.length} of {logs.length} records
             </p>
 
             <div className="scroll">
-                <table>
+                <table className="table-cards">
                     <thead>
                         <tr>
                             <SortTh id="time" sort={sort} toggle={toggle}>
@@ -111,27 +134,35 @@ export default function AdminLog({ logs, byId, filters, setFilters }) {
                         </tr>
                     </thead>
                     <tbody>
-                        {rows.map((l) => {
+                        {visible.map((l) => {
                             const p = byId.get(l.participant_id);
                             return (
                                 <tr key={l.id}>
-                                    <td className="muted">
+                                    <td data-label="Time" className="muted">
                                         {formatTime(l.scanned_at)}
                                     </td>
-                                    <td>
+                                    <td data-label="No.">
                                         <b>{p?.participant_no ?? ""}</b>
                                     </td>
-                                    <td>{p?.full_name ?? ""}</td>
-                                    <td>{p?.school ?? ""}</td>
-                                    <td>{l.event_day}</td>
-                                    <td>{l.session}</td>
-                                    <td>{actionText(l.action)}</td>
+                                    <td data-label="Name">
+                                        {p?.full_name ?? ""}
+                                    </td>
+                                    <td data-label="School">
+                                        {p?.school ?? ""}
+                                    </td>
+                                    <td data-label="Day">{l.event_day}</td>
+                                    <td data-label="Session">
+                                        {cap(l.session)}
+                                    </td>
+                                    <td data-label="Action">
+                                        <ActionBadge action={l.action} />
+                                    </td>
                                 </tr>
                             );
                         })}
                         {rows.length === 0 && (
                             <tr>
-                                <td colSpan={7} className="muted">
+                                <td colSpan={7} className="empty">
                                     No scans match these filters. New scans
                                     appear here instantly.
                                 </td>
@@ -140,6 +171,7 @@ export default function AdminLog({ logs, byId, filters, setFilters }) {
                     </tbody>
                 </table>
             </div>
+            <MoreButton remaining={remaining} onClick={more} />
         </section>
     );
 }

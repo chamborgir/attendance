@@ -1,6 +1,18 @@
 import { useRef, useState } from "react";
 import { Scanner as QrScanner } from "@yudiel/react-qr-scanner";
+import { Check, CircleAlert, CircleCheck, ScanLine } from "lucide-react";
 import { supabase } from "../supabase";
+import { Segmented } from "../lib/ui.jsx";
+
+const DAYS = [1, 2, 3].map((d) => ({ value: d, label: `Day ${d}` }));
+const SESSIONS = [
+    { value: "morning", label: "Morning" },
+    { value: "afternoon", label: "Afternoon" },
+];
+const ACTIONS = [
+    { value: "time_in", label: "Time in" },
+    { value: "time_out", label: "Time out" },
+];
 
 export default function Scanner() {
     const [day, setDay] = useState(1);
@@ -31,42 +43,35 @@ export default function Scanner() {
     };
 
     return (
-        <div className="narrow pad">
+        <div className="page narrow">
             <h1>Scan</h1>
-            <div className="row">
-                <select
+
+            <div className="controls">
+                <Segmented
+                    label="Day"
                     value={day}
-                    onChange={(e) => setDay(+e.target.value)}
-                    aria-label="Day"
-                >
-                    {[1, 2, 3].map((d) => (
-                        <option key={d} value={d}>
-                            Day {d}
-                        </option>
-                    ))}
-                </select>
-                <select
+                    onChange={setDay}
+                    options={DAYS}
+                />
+                <Segmented
+                    label="Session"
                     value={session}
-                    onChange={(e) => setSession(e.target.value)}
-                    aria-label="Session"
-                >
-                    <option value="morning">Morning</option>
-                    <option value="afternoon">Afternoon</option>
-                </select>
-                <select
+                    onChange={setSession}
+                    options={SESSIONS}
+                />
+                <Segmented
+                    label="Time in or time out"
                     value={action}
-                    onChange={(e) => setAction(e.target.value)}
-                    aria-label="Time in or time out"
-                >
-                    <option value="time_in">Time in</option>
-                    <option value="time_out">Time out</option>
-                </select>
+                    onChange={setAction}
+                    options={ACTIONS}
+                />
             </div>
 
             <div className="camera">
                 <QrScanner
                     onScan={onScan}
                     constraints={{ facingMode: "environment" }}
+                    components={{ finder: false }}
                 />
             </div>
 
@@ -74,33 +79,44 @@ export default function Scanner() {
                 className={
                     "result " + (result ? (result.ok ? "ok" : "bad") : "")
                 }
+                role="status"
+                aria-live="polite"
             >
-                {!result && (
-                    <span>Point the camera at a participant's QR code.</span>
-                )}
-                {result?.ok && (
-                    <>
-                        <strong>{result.name}</strong>
-                        <span>
-                            {result.no} recorded
-                            {result.school ? `, ${result.school}` : ""}
-                        </span>
-                    </>
-                )}
+                {!result && <ScanLine size={22} aria-hidden="true" />}
+                {result?.ok && <CircleCheck size={24} aria-hidden="true" />}
                 {result && !result.ok && (
-                    <>
-                        <strong>{result.error}</strong>
-                        {result.name && (
-                            <span>
-                                {result.no} {result.name}
-                            </span>
-                        )}
-                    </>
+                    <CircleAlert size={24} aria-hidden="true" />
                 )}
+                <div>
+                    {!result && (
+                        <span>
+                            Point the camera at a participant's QR code.
+                        </span>
+                    )}
+                    {result?.ok && (
+                        <>
+                            <strong>{result.name}</strong>
+                            <span>
+                                {result.no} recorded
+                                {result.school ? `, ${result.school}` : ""}
+                            </span>
+                        </>
+                    )}
+                    {result && !result.ok && (
+                        <>
+                            <strong>{result.error}</strong>
+                            {result.name && (
+                                <span>
+                                    {result.no} {result.name}
+                                </span>
+                            )}
+                        </>
+                    )}
+                </div>
             </div>
 
             <form
-                className="row"
+                className="manual"
                 onSubmit={(e) => {
                     e.preventDefault();
                     if (manual.trim()) submit(manual);
@@ -108,11 +124,15 @@ export default function Scanner() {
                 }}
             >
                 <input
-                    placeholder="Type a participant number, e.g. P-0012"
+                    placeholder="Number, e.g. P-0012"
+                    aria-label="Participant number"
                     value={manual}
                     onChange={(e) => setManual(e.target.value)}
                 />
-                <button className="primary">Record</button>
+                <button className="primary">
+                    <Check size={18} aria-hidden="true" />
+                    Record
+                </button>
             </form>
         </div>
     );

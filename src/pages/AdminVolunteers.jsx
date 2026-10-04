@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
+import { LoaderCircle, Trash2, UserPlus } from "lucide-react";
 import { supabase } from "../supabase";
-import { SortTh, useSort } from "../lib/table.jsx";
+import { SortSelect, SortTh, useSort } from "../lib/table.jsx";
+import { ConfirmDialog, Notice } from "../lib/ui.jsx";
 
 async function callApi(payload) {
     const {
@@ -17,23 +19,29 @@ async function callApi(payload) {
     const json = await res.json().catch(() => null);
     if (!json)
         throw new Error(
-            'The volunteer service is not available. Locally, run "vercel dev" instead of "npm run dev".',
+            "The volunteer service could not be reached. Check that SUPABASE_SERVICE_ROLE_KEY is set (in .env locally, or in Vercel) and restart the dev server.",
         );
     if (!res.ok) throw new Error(json.error || "Request failed");
     return json;
 }
 
 const GETTERS = { name: (v) => v.full_name, email: (v) => v.email };
+const COLUMNS = [
+    { id: "name", label: "name" },
+    { id: "email", label: "email" },
+];
 
-export default function AdminVolunteers({ volunteers }) {
+export default function AdminVolunteers({ volunteers, onRemoved }) {
     const [form, setForm] = useState({
         full_name: "",
         email: "",
         password: "",
     });
     const [busy, setBusy] = useState(false);
-    const [msg, setMsg] = useState(null); // { ok, text }
-    const { sort, toggle, sortRows } = useSort("name");
+    const [msg, setMsg] = useState(null); // { kind, text }
+    const [target, setTarget] = useState(null); // volunteer waiting for remove confirmation
+    const [removing, setRemoving] = useState(false);
+    const { sort, setSort, toggle, sortRows } = useSort("name");
     const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
     const rows = useMemo(
@@ -48,30 +56,28 @@ export default function AdminVolunteers({ volunteers }) {
         try {
             await callApi({ action: "create", ...form });
             setMsg({
-                ok: true,
+                kind: "ok",
                 text: `${form.full_name} was added. Share the email and password with them so they can sign in.`,
             });
             setForm({ full_name: "", email: "", password: "" });
         } catch (err) {
-            setMsg({ ok: false, text: err.message });
+            setMsg({ kind: "error", text: err.message });
         }
         setBusy(false);
     };
 
-    const remove = async (v) => {
-        if (
-            !window.confirm(
-                `Remove ${v.full_name}? Their account will be deleted and they will no longer be able to scan.`,
-            )
-        )
-            return;
+    const confirmRemove = async () => {
+        setRemoving(true);
         setMsg(null);
         try {
-            await callApi({ action: "delete", id: v.id });
-            setMsg({ ok: true, text: `${v.full_name} was removed.` });
+            await callApi({ action: "delete", id: target.id });
+            onRemoved?.(target.id);
+            setMsg({ kind: "ok", text: `${target.full_name} was removed.` });
         } catch (err) {
-            setMsg({ ok: false, text: err.message });
+            setMsg({ kind: "error", text: err.message });
         }
+        setRemoving(false);
+        setTarget(null);
     };
 
     return (
@@ -79,10 +85,10 @@ export default function AdminVolunteers({ volunteers }) {
             <div>
                 <h2>Add a volunteer</h2>
                 <p className="muted">
-                    Volunteers sign in on the same page and are taken to the
+                    Volunteers sign in on the same page and go straight to the
                     scanner.
                 </p>
-                <form onSubmit={add}>
+                <form className="card" onSubmit={add}>
                     <label>
                         Full name
                         <input
@@ -112,16 +118,32 @@ export default function AdminVolunteers({ volunteers }) {
                         />
                     </label>
                     <button className="primary" disabled={busy}>
-                        {busy ? "Adding…" : "Add volunteer"}
+                        {busy ? (
+                            <LoaderCircle
+                                size={18}
+                                className="spin"
+                                aria-hidden="true"
+                            />
+                        ) : (
+                            <UserPlus size={18} aria-hidden="true" />
+                        )}
+                        {busy ? "Adding" : "Add volunteer"}
                     </button>
                 </form>
-                {msg && <p className="notice">{msg.text}</p>}
+                {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
             </div>
 
             <div>
                 <h2>Volunteers ({volunteers.length})</h2>
+                <div className="toolbar">
+                    <SortSelect
+                        columns={COLUMNS}
+                        sort={sort}
+                        setSort={setSort}
+                    />
+                </div>
                 <div className="scroll">
-                    <table>
+                    <table className="table-cards">
                         <thead>
                             <tr>
                                 <SortTh id="name" sort={sort} toggle={toggle}>
@@ -138,10 +160,19 @@ export default function AdminVolunteers({ volunteers }) {
                         <tbody>
                             {rows.map((v) => (
                                 <tr key={v.id}>
-                                    <td>{v.full_name}</td>
-                                    <td className="muted">{v.email}</td>
+                                    <td data-label="Name">{v.full_name}</td>
+                                    <td data-label="Email" className="muted">
+                                        {v.email}
+                                    </td>
                                     <td className="tick">
-                                        <button onClick={() => remove(v)}>
+                                        <button
+                                            className="small"
+                                            onClick={() => setTarget(v)}
+                                        >
+                                            <Trash2
+                                                size={16}
+                                                aria-hidden="true"
+                                            />
                                             Remove
                                         </button>
                                     </td>
@@ -149,9 +180,9 @@ export default function AdminVolunteers({ volunteers }) {
                             ))}
                             {rows.length === 0 && (
                                 <tr>
-                                    <td colSpan={3} className="muted">
-                                        No volunteers yet. Add one to start
-                                        scanning with more than one phone.
+                                    <td colSpan={3} className="empty">
+                                        No volunteers yet. Add one to scan with
+                                        more than one phone.
                                     </td>
                                 </tr>
                             )}
@@ -159,6 +190,24 @@ export default function AdminVolunteers({ volunteers }) {
                     </table>
                 </div>
             </div>
+
+            <ConfirmDialog
+                open={!!target}
+                title="Remove volunteer?"
+                confirmLabel="Remove"
+                icon={Trash2}
+                busy={removing}
+                onConfirm={confirmRemove}
+                onCancel={() => setTarget(null)}
+            >
+                {target && (
+                    <>
+                        This deletes {target.full_name}'s account (
+                        {target.email}). They will no longer be able to sign in
+                        or scan. Scans they already recorded stay in the log.
+                    </>
+                )}
+            </ConfirmDialog>
         </section>
     );
 }

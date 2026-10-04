@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
+import { LogIn, LogOut } from "lucide-react";
 import { supabase } from "../supabase";
 import { useAuth } from "../App.jsx";
-
-const label = (l) =>
-    `Day ${l.event_day}, ${l.session}, ${l.action === "time_in" ? "time in" : "time out"}`;
+import { cap, formatClock } from "../lib/table.jsx";
 
 export default function Ticket() {
     const { profile } = useAuth();
@@ -45,35 +44,52 @@ export default function Ticket() {
     }, [profile.id]);
 
     return (
-        <div className="narrow pad center">
-            <p className="muted">
-                {profile.full_name}
-                {profile.school ? `, ${profile.school}` : ""}
-            </p>
-            <div className="big-no">{profile.participant_no}</div>
-            <div className="qr">
-                <QRCodeSVG value={profile.participant_no} size={220} />
-            </div>
-            <p className="muted">
-                Show this code at the entrance for every time in and time out.
-            </p>
+        <div className="page narrow">
+            <section className="ticket" aria-label="Your ticket">
+                <div className="t-who">
+                    <p className="t-name">{profile.full_name}</p>
+                    {profile.school && (
+                        <p className="t-school">{profile.school}</p>
+                    )}
+                </div>
+                <div className="t-no">{profile.participant_no}</div>
+                <div className="t-qr">
+                    <QRCodeSVG value={profile.participant_no} size={240} />
+                </div>
+                <p className="t-hint">
+                    Show this code at every time in and time out.
+                </p>
+            </section>
 
-            <h2 className="left">Your attendance</h2>
+            <h2>Your attendance</h2>
             {logs.length === 0 ? (
-                <p className="muted left">
-                    Nothing recorded yet. Entries appear here as soon as you are
+                <p className="muted">
+                    Nothing recorded yet. Entries appear here the moment you are
                     scanned.
                 </p>
             ) : (
-                <ul className="list left">
-                    {logs.map((l) => (
-                        <li key={l.id}>
-                            <span>{label(l)}</span>
-                            <span className="muted">
-                                {new Date(l.scanned_at).toLocaleTimeString()}
-                            </span>
-                        </li>
-                    ))}
+                <ul className="history">
+                    {logs.map((l) => {
+                        const Icon = l.action === "time_in" ? LogIn : LogOut;
+                        return (
+                            <li key={l.id}>
+                                <span className="ic">
+                                    <Icon size={18} aria-hidden="true" />
+                                </span>
+                                <span className="grow">
+                                    {l.action === "time_in"
+                                        ? "Time in"
+                                        : "Time out"}
+                                    <small>
+                                        Day {l.event_day}, {cap(l.session)}
+                                    </small>
+                                </span>
+                                <span className="muted">
+                                    {formatClock(l.scanned_at)}
+                                </span>
+                            </li>
+                        );
+                    })}
                 </ul>
             )}
         </div>

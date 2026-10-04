@@ -1,14 +1,22 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+    ClipboardList,
+    ScanLine,
+    UserCheck,
+    UserCog,
+    Users,
+} from "lucide-react";
 import { supabase } from "../supabase";
 import { DEFAULT_FILTERS } from "../lib/table.jsx";
+import { Notice } from "../lib/ui.jsx";
 import AdminAttendees from "./AdminAttendees.jsx";
 import AdminLog from "./AdminLog.jsx";
 import AdminVolunteers from "./AdminVolunteers.jsx";
 
 const TABS = [
-    { id: "attendees", label: "Attendees" },
-    { id: "log", label: "Attendance log" },
-    { id: "volunteers", label: "Volunteers" },
+    { id: "attendees", label: "Attendees", Icon: Users },
+    { id: "log", label: "Attendance", Icon: ClipboardList },
+    { id: "volunteers", label: "Volunteers", Icon: UserCog },
 ];
 
 // Supabase returns at most 1000 rows per request, so read in pages.
@@ -136,42 +144,46 @@ export default function Admin() {
     };
 
     return (
-        <div className="wide pad">
+        <div className="page wide">
             <div className="head">
                 <h1>Dashboard</h1>
-                <span className="muted">
+                <span className="live">
                     <span className={"dot" + (live ? " on" : "")} />
-                    {live ? "Live" : "Connecting…"}
+                    {live ? "Live" : "Connecting"}
                 </span>
             </div>
 
             <div className="stats">
-                <div>
+                <div className="stat">
+                    <Users size={18} aria-hidden="true" />
                     <b>{people.length}</b>
                     <span>Registered</span>
                 </div>
-                <div>
+                <div className="stat">
+                    <UserCheck size={18} aria-hidden="true" />
                     <b>{volunteers.length}</b>
                     <span>Volunteers</span>
                 </div>
-                <div>
+                <div className="stat">
+                    <ScanLine size={18} aria-hidden="true" />
                     <b>{logs.length}</b>
-                    <span>Scans logged</span>
+                    <span>Scans</span>
                 </div>
             </div>
 
-            {error && <p className="notice">{error}</p>}
+            {error && <Notice kind="error">{error}</Notice>}
 
-            <div className="tabs" role="tablist">
-                {TABS.map((t) => (
+            <div className="seg tabs" role="tablist">
+                {TABS.map(({ id, label, Icon }) => (
                     <button
-                        key={t.id}
+                        key={id}
                         role="tab"
-                        aria-selected={tab === t.id}
-                        className={tab === t.id ? "tab active" : "tab"}
-                        onClick={() => setTab(t.id)}
+                        aria-selected={tab === id}
+                        className={tab === id ? "on" : ""}
+                        onClick={() => setTab(id)}
                     >
-                        {t.label}
+                        <Icon size={16} aria-hidden="true" />
+                        {label}
                     </button>
                 ))}
             </div>
@@ -194,7 +206,12 @@ export default function Admin() {
                 />
             )}
             {tab === "volunteers" && (
-                <AdminVolunteers volunteers={volunteers} />
+                <AdminVolunteers
+                    volunteers={volunteers}
+                    onRemoved={(id) =>
+                        setAccounts((prev) => prev.filter((x) => x.id !== id))
+                    }
+                />
             )}
         </div>
     );
