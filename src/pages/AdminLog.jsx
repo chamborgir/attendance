@@ -1,19 +1,21 @@
 import { useMemo, useState } from "react";
-import { Download } from "lucide-react";
+import { FileSpreadsheet, LoaderCircle } from "lucide-react";
 import {
     ActionBadge,
+    DEFAULT_FILTERS,
     FilterBar,
     MoreButton,
     SortSelect,
     SortTh,
     cap,
-    downloadCsv,
+    downloadXlsx,
+    excelDate,
     formatTime,
     logMatches,
     usePaging,
     useSort,
 } from "../lib/table.jsx";
-import { SearchInput } from "../lib/ui.jsx";
+import { FilterPanel, SearchInput } from "../lib/ui.jsx";
 
 const COLUMNS = [
     { id: "time", label: "time" },
@@ -25,8 +27,19 @@ const COLUMNS = [
     { id: "action", label: "time in or out" },
 ];
 
+const SHEET_COLUMNS = [
+    { header: "Time", width: 22, numFmt: "yyyy-mm-dd hh:mm:ss" },
+    { header: "Participant no.", width: 16 },
+    { header: "Name", width: 28 },
+    { header: "School", width: 36 },
+    { header: "Day", width: 8 },
+    { header: "Session", width: 12 },
+    { header: "Action", width: 12 },
+];
+
 export default function AdminLog({ logs, byId, filters, setFilters }) {
     const [q, setQ] = useState("");
+    const [exporting, setExporting] = useState(false);
     const { sort, setSort, toggle, sortRows } = useSort("time", "desc");
 
     const getters = useMemo(
@@ -60,30 +73,36 @@ export default function AdminLog({ logs, byId, filters, setFilters }) {
         `${q}|${filters.day}|${filters.session}|${filters.action}|${sort.key}|${sort.dir}`,
     );
 
-    const exportCsv = () =>
-        downloadCsv("attendance.csv", [
-            [
-                "time",
-                "participant_no",
-                "name",
-                "school",
-                "day",
-                "session",
-                "action",
-            ],
-            ...rows.map((l) => {
-                const p = byId.get(l.participant_id) || {};
-                return [
-                    l.scanned_at,
-                    p.participant_no,
-                    p.full_name,
-                    p.school,
-                    l.event_day,
-                    l.session,
-                    l.action,
-                ];
-            }),
-        ]);
+    const activeCount = ["day", "session", "action"].filter(
+        (k) => filters[k] !== "all",
+    ).length;
+
+    // exports exactly what the current search, filters and sorting show
+    const exportExcel = async () => {
+        setExporting(true);
+        try {
+            const today = new Date().toISOString().slice(0, 10);
+            await downloadXlsx(
+                `attendance-${today}.xlsx`,
+                "Attendance",
+                SHEET_COLUMNS,
+                rows.map((l) => {
+                    const p = byId.get(l.participant_id) || {};
+                    return [
+                        excelDate(l.scanned_at),
+                        p.participant_no ?? "",
+                        p.full_name ?? "",
+                        p.school ?? "",
+                        l.event_day,
+                        cap(l.session),
+                        l.action === "time_in" ? "Time in" : "Time out",
+                    ];
+                }),
+            );
+        } finally {
+            setExporting(false);
+        }
+    };
 
     return (
         <section>
@@ -93,18 +112,40 @@ export default function AdminLog({ logs, byId, filters, setFilters }) {
                     onChange={setQ}
                     placeholder="Search name, number, school"
                 />
-                <FilterBar filters={filters} setFilters={setFilters}>
-                    <button onClick={exportCsv} disabled={!rows.length}>
-                        <Download size={18} aria-hidden="true" />
-                        Export CSV
-                    </button>
-                </FilterBar>
-                <SortSelect columns={COLUMNS} sort={sort} setSort={setSort} />
+                <FilterPanel
+                    activeCount={activeCount}
+                    onReset={() => setFilters(DEFAULT_FILTERS)}
+                >
+                    <FilterBar filters={filters} setFilters={setFilters} />
+                    <SortSelect
+                        columns={COLUMNS}
+                        sort={sort}
+                        setSort={setSort}
+                    />
+                </FilterPanel>
             </div>
 
-            <p className="muted count">
-                Showing {rows.length} of {logs.length} records
-            </p>
+            <div className="meta">
+                <p className="muted count">
+                    Showing {rows.length} of {logs.length} records
+                </p>
+                <button
+                    className="small"
+                    onClick={exportExcel}
+                    disabled={!rows.length || exporting}
+                >
+                    {exporting ? (
+                        <LoaderCircle
+                            size={16}
+                            className="spin"
+                            aria-hidden="true"
+                        />
+                    ) : (
+                        <FileSpreadsheet size={16} aria-hidden="true" />
+                    )}
+                    Export Excel
+                </button>
+            </div>
 
             <div className="scroll">
                 <table className="table-cards">

@@ -63,7 +63,7 @@ export function SortTh({ id, sort, toggle, className, children }) {
     );
 }
 
-// Phones show cards instead of a table, so sorting moves to this control.
+// Sort control shown inside the filters modal (the table headers sort on desktop, this works everywhere).
 export function SortSelect({ columns, sort, setSort }) {
     const Dir = sort.dir === "asc" ? ArrowUp : ArrowDown;
     return (
@@ -197,16 +197,46 @@ export const formatClock = (iso) =>
         second: "2-digit",
     });
 
-export function downloadCsv(filename, rows) {
-    // a leading = + - @ can be run as a formula by spreadsheet apps
-    const cell = (v) => {
-        let s = String(v ?? "");
-        if (/^[=+\-@]/.test(s)) s = "'" + s;
-        return `"${s.replace(/"/g, '""')}"`;
+// Excel stores dates without a time zone, so shift to local time to show what the person saw.
+export const excelDate = (iso) => {
+    const d = new Date(iso);
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+};
+
+// columns: [{ header, width, numFmt? }], rows: arrays of cell values (strings, numbers, Dates)
+export async function downloadXlsx(filename, sheetName, columns, rows) {
+    const ExcelJS = (await import("exceljs")).default; // loaded only when someone exports
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet(sheetName, {
+        views: [{ state: "frozen", ySplit: 1 }],
+    });
+
+    ws.columns = columns.map((c) => ({
+        header: c.header,
+        width: c.width ?? 16,
+        style: c.numFmt ? { numFmt: c.numFmt } : {},
+    }));
+    ws.addRows(rows);
+
+    const head = ws.getRow(1);
+    head.font = { bold: true };
+    head.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: "FFF2F2F2" },
     };
-    const csv = rows.map((r) => r.map(cell).join(",")).join("\n");
+    head.border = { bottom: { style: "thin", color: { argb: "FF000000" } } };
+    ws.autoFilter = {
+        from: { row: 1, column: 1 },
+        to: { row: 1, column: columns.length },
+    };
+
+    const buffer = await wb.xlsx.writeBuffer();
+    const blob = new Blob([buffer], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    a.href = URL.createObjectURL(blob);
     a.download = filename;
     a.click();
     URL.revokeObjectURL(a.href);

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import {
+    DEFAULT_FILTERS,
     FilterBar,
     MoreButton,
     SortSelect,
@@ -8,7 +9,7 @@ import {
     usePaging,
     useSort,
 } from "../lib/table.jsx";
-import { SearchInput } from "../lib/ui.jsx";
+import { FilterPanel, SearchInput } from "../lib/ui.jsx";
 
 const GETTERS = {
     no: (p) => p.participant_no,
@@ -66,6 +67,14 @@ export default function AdminAttendees({
         `${q}|${show}|${filters.day}|${filters.session}|${filters.action}|${sort.key}|${sort.dir}`,
     );
 
+    const activeCount =
+        ["day", "session", "action"].filter((k) => filters[k] !== "all")
+            .length + (show !== "all" ? 1 : 0);
+    const reset = () => {
+        setFilters(DEFAULT_FILTERS);
+        setShow("all");
+    };
+
     return (
         <section>
             <div className="toolbar">
@@ -74,18 +83,26 @@ export default function AdminAttendees({
                     onChange={setQ}
                     placeholder="Search name, school, email"
                 />
-                <FilterBar filters={filters} setFilters={setFilters}>
-                    <select
-                        value={show}
-                        onChange={(e) => setShow(e.target.value)}
-                        aria-label="Attendance status"
-                    >
-                        <option value="all">Everyone</option>
-                        <option value="recorded">Has a matching scan</option>
-                        <option value="missing">No matching scan</option>
-                    </select>
-                </FilterBar>
-                <SortSelect columns={COLUMNS} sort={sort} setSort={setSort} />
+                <FilterPanel activeCount={activeCount} onReset={reset}>
+                    <FilterBar filters={filters} setFilters={setFilters}>
+                        <select
+                            value={show}
+                            onChange={(e) => setShow(e.target.value)}
+                            aria-label="Attendance status"
+                        >
+                            <option value="all">Everyone</option>
+                            <option value="recorded">
+                                Has a matching scan
+                            </option>
+                            <option value="missing">No matching scan</option>
+                        </select>
+                    </FilterBar>
+                    <SortSelect
+                        columns={COLUMNS}
+                        sort={sort}
+                        setSort={setSort}
+                    />
+                </FilterPanel>
             </div>
 
             <p className="muted count">

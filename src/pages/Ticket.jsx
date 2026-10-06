@@ -57,7 +57,8 @@ export default function Ticket() {
                     <QRCodeSVG value={profile.participant_no} size={240} />
                 </div>
                 <p className="t-hint">
-                    Show this code at every time in and time out.
+                    Show this code at every time in and time out. Take a
+                    screenshot to save time.
                 </p>
             </section>
 
