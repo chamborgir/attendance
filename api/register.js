@@ -1,0 +1,152 @@
+// Vercel serverless function: a participant registers (no sign-in needed).
+// It creates their account with the password they chose, but the account stays inactive
+// (email not confirmed, no profile) until an admin approves the proof of payment.
+// Needs SUPABASE_SERVICE_ROLE_KEY. Safe to call again after a dropped connection.
+import { createClient } from "@supabase/supabase-js";
+
+const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+export default async function handler(req, res) {
+    if (req.method !== "POST")
+        return res.status(405).json({ ok: false, error: "method" });
+    if (!url || !serviceKey)
+        return res
+            .status(500)
+            .json({
+                ok: false,
+                error: "server",
+                message: "Server is missing SUPABASE_SERVICE_ROLE_KEY",
+            });
+
+    const b = req.body || {};
+    const id = String(b.id || "");
+    const name = String(b.name || "")
+        .trim()
+        .slice(0, 120);
+    const school = String(b.school || "")
+        .trim()
+        .slice(0, 120);
+    const email = String(b.email || "")
+        .trim()
+        .toLowerCase();
+    const password = String(b.password || "");
+    const proof = String(b.proof || "");
+
+    if (
+        !UUID.test(id) ||
+        !name ||
+        !school ||
+        email.length > 254 ||
+        !EMAIL.test(email) ||
+        password.length < 8 ||
+        password.length > 72 ||
+        !new RegExp(`^${id}\\.(webp|jpg)$`).test(proof)
+    ) {
+        return res.status(400).json({ ok: false, error: "invalid" });
+    }
+
+    const admin = createClient(url, serviceKey, {
+        auth: { autoRefreshToken: false, persistSession: false },
+    });
+
+    // 1. The same submission arriving twice (slow network, double tap): report what is saved
+    const { data: same } = await admin
+        .from("registrations")
+        .select("status")
+        .eq("id", id)
+        .maybeSingle();
+    if (same) return res.status(200).json({ ok: true, status: same.status });
+
+    // 2. Already a real account?
+    const { data: account } = await admin
+        .from("profiles")
+        .select("id")
+        .eq("email", email)
+        .maybeSingle();
+    if (account)
+        return res.status(409).json({ ok: false, error: "already_registered" });
+
+    // 3. Already applied? (someone who was rejected may apply again)
+    const { data: earlier } = await admin
+        .from("registrations")
+        .select("id, status")
+        .eq("email", email)
+        .maybeSingle();
+    if (earlier) {
+        if (earlier.status !== "rejected")
+            return res
+                .status(409)
+                .json({ ok: false, error: "already_submitted" });
+        await admin.from("registrations").delete().eq("id", earlier.id);
+    }
+
+    // 4. Create the inactive account
+    const meta = { full_name: name, school, pending: true };
+    let userId;
+    let fresh = false;
+    const { data: created, error: createError } =
+        await admin.auth.admin.createUser({
+            email,
+            password,
+            email_confirm: false,
+            user_metadata: meta,
+        });
+    if (created?.user) {
+        userId = created.user.id;
+        fresh = true;
+    } else {
+        // maybe left behind by an earlier attempt that was cut off half way
+        const { data: leftover } = await admin.rpc("pending_user_id", {
+            p_email: email,
+        });
+        if (!leftover) {
+            const taken = /already|registered|exists/i.test(
+                createError?.message || "",
+            );
+            return res.status(taken ? 409 : 500).json({
+                ok: false,
+                error: taken ? "already_registered" : "server",
+                message: createError?.message,
+            });
+        }
+        userId = leftover;
+        await admin.auth.admin.updateUserById(userId, {
+            password,
+            user_metadata: meta,
+        });
+    }
+
+    // 5. Save the application
+    const { error: insertError } = await admin
+        .from("registrations")
+        .insert({
+            id,
+            full_name: name,
+            school,
+            email,
+            proof_path: proof,
+            user_id: userId,
+        });
+    if (insertError) {
+        // a parallel copy of this same request may have won: that is fine
+        const { data: now } = await admin
+            .from("registrations")
+            .select("status")
+            .eq("id", id)
+            .maybeSingle();
+        if (now) return res.status(200).json({ ok: true, status: now.status });
+        if (fresh) await admin.auth.admin.deleteUser(userId).catch(() => {});
+        const duplicate = insertError.code === "23505";
+        return res.status(duplicate ? 409 : 500).json({
+            ok: false,
+            error: duplicate ? "already_submitted" : "server",
+            message: insertError.message,
+        });
+    }
+
+    return res.status(200).json({ ok: true, status: "pending" });
+}

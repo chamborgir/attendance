@@ -1,0 +1,519 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+    BadgeCheck,
+    Check,
+    ChevronRight,
+    CircleAlert,
+    Clock,
+    Copy,
+    ExternalLink,
+    ImageOff,
+    LoaderCircle,
+    Mail,
+    X,
+} from "lucide-react";
+import { supabase } from "../supabase";
+import { callApi } from "../lib/api.js";
+import { BUCKET } from "../lib/register.js";
+import { Modal, Notice, SearchInput, Segmented } from "../lib/ui.jsx";
+import { MoreButton, formatTime, usePaging } from "../lib/table.jsx";
+
+const COLUMNS =
+    "id, full_name, school, email, proof_path, status, created_at, reviewed_at, email_sent_at, email_error, activated_at";
+// Supabase returns at most 1000 rows per request, so read in pages.
+async function fetchAll(build) {
+    const size = 1000;
+    let from = 0;
+    let all = [];
+    for (;;) {
+        const { data, error } = await build().range(from, from + size - 1);
+        if (error) throw error;
+        all = all.concat(data);
+        if (data.length < size) return all;
+        from += size;
+    }
+}
+
+const upsert = (rows, row) =>
+    rows.some((x) => x.id === row.id)
+        ? rows.map((x) => (x.id === row.id ? { ...x, ...row } : x))
+        : [...rows, row];
+
+function StatusBadge({ status }) {
+    if (status === "approved")
+        return (
+            <span className="badge solid">
+                <BadgeCheck size={14} aria-hidden="true" />
+                Approved
+            </span>
+        );
+    if (status === "rejected")
+        return (
+            <span className="badge outline">
+                <X size={14} aria-hidden="true" />
+                Rejected
+            </span>
+        );
+    return (
+        <span className="badge">
+            <Clock size={14} aria-hidden="true" />
+            Pending
+        </span>
+    );
+}
+
+function Review({ reg, onClose, onChanged }) {
+    const [url, setUrl] = useState("");
+    const [imgState, setImgState] = useState("loading"); // loading | ready | error
+    const [busy, setBusy] = useState("");
+    const [error, setError] = useState("");
+    const [result, setResult] = useState(null);
+    const [confirmReject, setConfirmReject] = useState(false);
+    const [copied, setCopied] = useState(false);
+
+    // the proof bucket is private: ask for a short-lived link only when a review is opened
+    useEffect(() => {
+        let cancelled = false;
+        setImgState("loading");
+        supabase.storage
+            .from(BUCKET)
+            .createSignedUrl(reg.proof_path, 600)
+            .then(({ data, error: err }) => {
+                if (cancelled) return;
+                if (err || !data?.signedUrl) setImgState("error");
+                else {
+                    setUrl(data.signedUrl);
+                    setImgState("ready");
+                }
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [reg.proof_path]);
+
+    const run = async (action) => {
+        setBusy(action);
+        setError("");
+        setConfirmReject(false);
+        try {
+            const res = await callApi("registrations", { action, id: reg.id });
+            if (action === "reject") {
+                onChanged({
+                    id: reg.id,
+                    status: "rejected",
+                    reviewed_at: new Date().toISOString(),
+                });
+                onClose();
+            } else if (action === "approve") {
+                onChanged({
+                    id: reg.id,
+                    status: "approved",
+                    reviewed_at: new Date().toISOString(),
+                    email_sent_at: res.emailed
+                        ? new Date().toISOString()
+                        : null,
+                    email_error: res.emailed ? null : res.reason,
+                });
+                setResult(res);
+            } else {
+                onChanged({
+                    id: reg.id,
+                    email_sent_at: res.emailed
+                        ? new Date().toISOString()
+                        : reg.email_sent_at,
+                    email_error: res.emailed ? null : res.reason,
+                });
+                setResult(res);
+            }
+        } catch (e) {
+            setError(e.message);
+        } finally {
+            setBusy("");
+        }
+    };
+
+    const copy = async () => {
+        try {
+            await navigator.clipboard.writeText(result.link);
+            setCopied(true);
+        } catch {
+            /* clipboard blocked */
+        }
+    };
+
+    const approved = reg.status === "approved";
+    const pending = reg.status === "pending";
+
+    const actions =
+        pending && !result ? (
+            <>
+                {confirmReject ? (
+                    <button
+                        type="button"
+                        onClick={() => run("reject")}
+                        disabled={!!busy}
+                    >
+                        {busy === "reject" ? (
+                            <LoaderCircle
+                                size={18}
+                                className="spin"
+                                aria-hidden="true"
+                            />
+                        ) : (
+                            <X size={18} aria-hidden="true" />
+                        )}
+                        Yes, reject
+                    </button>
+                ) : (
+                    <button
+                        type="button"
+                        onClick={() => setConfirmReject(true)}
+                        disabled={!!busy}
+                    >
+                        <X size={18} aria-hidden="true" />
+                        Reject
+                    </button>
+                )}
+                <button
+                    type="button"
+                    className="primary"
+                    onClick={() => run("approve")}
+                    disabled={!!busy || imgState === "loading"}
+                >
+                    {busy === "approve" ? (
+                        <LoaderCircle
+                            size={18}
+                            className="spin"
+                            aria-hidden="true"
+                        />
+                    ) : (
+                        <Check size={18} aria-hidden="true" />
+                    )}
+                    Approve and email
+                </button>
+            </>
+        ) : (
+            <>
+                {approved && !reg.activated_at && (
+                    <button
+                        type="button"
+                        onClick={() => run("resend")}
+                        disabled={!!busy}
+                    >
+                        {busy === "resend" ? (
+                            <LoaderCircle
+                                size={18}
+                                className="spin"
+                                aria-hidden="true"
+                            />
+                        ) : (
+                            <Mail size={18} aria-hidden="true" />
+                        )}
+                        Send email again
+                    </button>
+                )}
+                <button type="button" className="primary" onClick={onClose}>
+                    Done
+                </button>
+            </>
+        );
+
+    return (
+        <Modal
+            open
+            onClose={onClose}
+            title={reg.full_name}
+            busy={!!busy}
+            actions={actions}
+        >
+            <div className="review">
+                <dl className="kv">
+                    <div>
+                        <dt>Status</dt>
+                        <dd>
+                            <StatusBadge status={reg.status} />
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>School</dt>
+                        <dd>{reg.school}</dd>
+                    </div>
+                    <div>
+                        <dt>Email</dt>
+                        <dd>{reg.email}</dd>
+                    </div>
+                    <div>
+                        <dt>Sent</dt>
+                        <dd>{formatTime(reg.created_at)}</dd>
+                    </div>
+                    {approved && (
+                        <div>
+                            <dt>Activation email</dt>
+                            <dd>
+                                {reg.email_sent_at
+                                    ? `Sent ${formatTime(reg.email_sent_at)}`
+                                    : "Not sent yet"}
+                            </dd>
+                        </div>
+                    )}
+                    {approved && (
+                        <div>
+                            <dt>Account</dt>
+                            <dd>
+                                {reg.activated_at
+                                    ? `Active since ${formatTime(reg.activated_at)}`
+                                    : "Waiting for the person to activate"}
+                            </dd>
+                        </div>
+                    )}
+                </dl>
+
+                <div className="proof">
+                    {imgState === "loading" && (
+                        <span className="muted">
+                            <LoaderCircle
+                                size={20}
+                                className="spin"
+                                aria-hidden="true"
+                            />{" "}
+                            Loading proof
+                        </span>
+                    )}
+                    {imgState === "error" && (
+                        <span className="muted">
+                            <ImageOff size={20} aria-hidden="true" /> The proof
+                            could not be loaded
+                        </span>
+                    )}
+                    {imgState === "ready" && (
+                        <>
+                            <img
+                                src={url}
+                                alt={`Proof of payment from ${reg.full_name}`}
+                                onError={() => setImgState("error")}
+                            />
+                            <a
+                                className="proof-open"
+                                href={url}
+                                target="_blank"
+                                rel="noreferrer"
+                            >
+                                <ExternalLink size={14} aria-hidden="true" />
+                                Open full size
+                            </a>
+                        </>
+                    )}
+                </div>
+
+                {approved && reg.email_error && !result && (
+                    <Notice kind="error">
+                        Email problem: {reg.email_error}
+                    </Notice>
+                )}
+                {result?.emailed && (
+                    <Notice kind="ok">Email sent to {reg.email}.</Notice>
+                )}
+                {result && !result.emailed && (
+                    <Notice kind="error">
+                        The email could not be sent ({result.reason}).
+                        {result.link &&
+                            " Copy the activation link below and send it to the participant yourself."}
+                    </Notice>
+                )}
+                {result?.link && (
+                    <button type="button" className="copy-btn" onClick={copy}>
+                        <Copy size={16} aria-hidden="true" />
+                        {copied ? "Copied" : "Copy activation link"}
+                    </button>
+                )}
+                {error && <Notice kind="error">{error}</Notice>}
+                {confirmReject && !error && (
+                    <p className="muted small-text">
+                        The person will see that it was not approved and can
+                        register again.
+                    </p>
+                )}
+            </div>
+        </Modal>
+    );
+}
+
+export default function Approvals() {
+    const [rows, setRows] = useState([]);
+    const [loaded, setLoaded] = useState(false);
+    const [filter, setFilter] = useState("pending");
+    const [q, setQ] = useState("");
+    const [openId, setOpenId] = useState(null);
+    const [error, setError] = useState("");
+
+    const load = useCallback(async () => {
+        try {
+            const data = await fetchAll(() =>
+                supabase
+                    .from("registrations")
+                    .select(COLUMNS)
+                    .order("created_at"),
+            );
+            setRows((prev) => {
+                const map = new Map(prev.map((r) => [r.id, r]));
+                data.forEach((r) => map.set(r.id, { ...map.get(r.id), ...r }));
+                return [...map.values()];
+            });
+            setError("");
+        } catch (e) {
+            setError(e.message || "Could not load registrations");
+        } finally {
+            setLoaded(true);
+        }
+    }, []);
+
+    useEffect(() => {
+        const ch = supabase
+            .channel("registrations-live")
+            .on(
+                "postgres_changes",
+                { event: "*", schema: "public", table: "registrations" },
+                (p) => {
+                    if (p.eventType === "DELETE")
+                        setRows((prev) =>
+                            prev.filter((x) => x.id !== p.old.id),
+                        );
+                    else setRows((prev) => upsert(prev, p.new));
+                },
+            )
+            .subscribe((status) => {
+                // load on first connect and again after any reconnect, to catch missed changes
+                if (status === "SUBSCRIBED") load();
+                if (status === "CHANNEL_ERROR" || status === "TIMED_OUT")
+                    setError(
+                        "Live updates disconnected. Refresh the page to reconnect.",
+                    );
+            });
+        return () => supabase.removeChannel(ch);
+    }, [load]);
+
+    const counts = useMemo(() => {
+        const c = { pending: 0, approved: 0, rejected: 0 };
+        rows.forEach((r) => {
+            c[r.status] += 1;
+        });
+        return c;
+    }, [rows]);
+
+    const list = useMemo(() => {
+        const s = q.trim().toLowerCase();
+        const filtered = rows.filter(
+            (r) =>
+                r.status === filter &&
+                (!s ||
+                    `${r.full_name} ${r.school} ${r.email}`
+                        .toLowerCase()
+                        .includes(s)),
+        );
+        // oldest first for pending (first come, first reviewed), newest first for the rest
+        return filtered.sort((a, b) =>
+            filter === "pending"
+                ? a.created_at.localeCompare(b.created_at)
+                : b.created_at.localeCompare(a.created_at),
+        );
+    }, [rows, filter, q]);
+
+    const { visible, remaining, more } = usePaging(list, `${filter}|${q}`);
+    const open = rows.find((r) => r.id === openId);
+    const patch = (change) => setRows((prev) => upsert(prev, change));
+
+    const options = [
+        { value: "pending", label: `Pending ${counts.pending}` },
+        { value: "approved", label: `Approved ${counts.approved}` },
+        { value: "rejected", label: `Rejected ${counts.rejected}` },
+    ];
+
+    return (
+        <div className="page narrow-wide">
+            <h1>Approvals</h1>
+            <p className="muted">
+                Check each proof of payment. Approving creates the account and
+                emails the participant a link to activate it.
+            </p>
+
+            {error && <Notice kind="error">{error}</Notice>}
+
+            <div className="seg tabs" role="group" aria-label="Status">
+                {options.map((o) => (
+                    <button
+                        key={o.value}
+                        type="button"
+                        className={filter === o.value ? "on" : ""}
+                        aria-pressed={filter === o.value}
+                        onClick={() => setFilter(o.value)}
+                    >
+                        {o.label}
+                    </button>
+                ))}
+            </div>
+
+            <div className="toolbar">
+                <SearchInput
+                    value={q}
+                    onChange={setQ}
+                    placeholder="Search name, school, email"
+                />
+            </div>
+
+            {!loaded && <p className="muted center pad">Loading…</p>}
+
+            {loaded && list.length === 0 && (
+                <div className="empty-state">
+                    {filter === "pending" ? (
+                        <BadgeCheck size={22} aria-hidden="true" />
+                    ) : (
+                        <CircleAlert size={22} aria-hidden="true" />
+                    )}
+                    <p>
+                        {filter === "pending"
+                            ? "Nothing is waiting for review."
+                            : "Nothing here yet."}
+                    </p>
+                </div>
+            )}
+
+            <ul className="reg-list">
+                {visible.map((r) => (
+                    <li key={r.id}>
+                        <button
+                            type="button"
+                            className="reg-row"
+                            onClick={() => setOpenId(r.id)}
+                        >
+                            <span className="reg-main">
+                                <b>{r.full_name}</b>
+                                <span className="muted">{r.school}</span>
+                                <span className="muted small-text">
+                                    {r.email} · {formatTime(r.created_at)}
+                                </span>
+                            </span>
+                            {r.status === "approved" && !r.email_sent_at && (
+                                <span className="badge outline">No email</span>
+                            )}
+                            <ChevronRight
+                                size={18}
+                                aria-hidden="true"
+                                className="reg-go"
+                            />
+                        </button>
+                    </li>
+                ))}
+            </ul>
+            <MoreButton remaining={remaining} onClick={more} />
+
+            {open && (
+                <Review
+                    key={open.id}
+                    reg={open}
+                    onClose={() => setOpenId(null)}
+                    onChanged={patch}
+                />
+            )}
+        </div>
+    );
+}

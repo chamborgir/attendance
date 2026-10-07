@@ -371,3 +371,71 @@ button.more { width: 100%; margin-top: .75rem; }
   .dialog .sheet-fields .filters { grid-template-columns: 1fr;}
 }
 
+
+/* ---------- v7: proof of payment, approvals ---------- */
+.dropzone {
+  display: flex; align-items: center; justify-content: center; gap: .6rem; padding: 1.1rem 1rem;
+  border: 1.5px dashed var(--gray-2); border-radius: var(--r-sm); color: var(--gray);
+  font-weight: 500; text-align: center; cursor: pointer; transition: border-color .15s, background .15s;
+}
+.dropzone:hover { border-color: var(--black); background: var(--wash); color: var(--black); }
+.dropzone.busy { cursor: progress; }
+.sr:focus-visible + .dropzone { outline: 2px solid var(--black); outline-offset: 2px; }
+.proof-preview { display: flex; align-items: center; gap: .85rem; padding: .6rem; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.proof-preview img { width: 64px; height: 64px; flex: none; object-fit: cover; border-radius: 8px; background: var(--soft); }
+.proof-preview div { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+
+.status-card { display: flex; flex-direction: column; align-items: center; gap: .25rem; text-align: center; }
+.status-card h2 { margin: .25rem 0 0; font-size: 1.2rem; }
+.status-card p { margin: .25rem 0; }
+.status-card button { margin-top: .75rem; }
+.status-ic { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: var(--soft); }
+.status-ic.approved { background: var(--black); color: var(--white); }
+
+.badge.solid { background: var(--black); color: var(--white); }
+.badge.outline { background: var(--white); box-shadow: inset 0 0 0 1px var(--black); }
+
+.reg-list { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .5rem; }
+.reg-row {
+  display: flex; align-items: center; gap: .75rem; width: 100%; height: auto; padding: .85rem 1rem;
+  justify-content: flex-start; text-align: left; border-radius: var(--r);
+}
+.reg-main { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.reg-main > * { overflow: hidden; text-overflow: ellipsis; }
+.reg-go { flex: none; color: var(--gray-2); }
+
+.dialog:has(.review) { max-width: 600px; }
+.review { display: grid; gap: .85rem; margin-top: .75rem; }
+.kv { display: grid; gap: .35rem; margin: 0; }
+.kv > div { display: flex; justify-content: space-between; gap: 1rem; }
+.kv dt { color: var(--gray); font-size: .875rem; }
+.kv dd { margin: 0; text-align: right; word-break: break-word; }
+.proof {
+  position: relative; display: grid; place-items: center; min-height: 140px;
+  border-radius: var(--r-sm); background: var(--soft); overflow: hidden;
+}
+.proof > span { display: inline-flex; align-items: center; gap: .5rem; padding: 2rem 1rem; }
+.proof img { display: block; width: 100%; max-height: min(55vh, 420px); object-fit: contain; }
+.proof-open {
+  position: absolute; right: .5rem; bottom: .5rem; display: inline-flex; align-items: center; gap: .3rem;
+  padding: .3rem .6rem; border-radius: 999px; background: rgba(0, 0, 0, .75); color: var(--white); font-size: .78rem; text-decoration: none;
+}
+
+
+/* ---------- v6: phones show a compact row, tap to expand ---------- */
+.chev-cell { display: none; }
+@media (max-width: 720px) {
+  .table-cards tr.rowc { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .75rem; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .table-cards tr.rowc:focus-visible { outline: 2px solid var(--black); outline-offset: 2px; }
+  .table-cards tr.rowc td { width: auto; }
+  .table-cards tr.rowc td.pri { order: 1; padding: .55rem 0; }
+  .table-cards tr.rowc td.pri::before { display: none; }
+  .table-cards tr.rowc td.pri-name { order: 2; flex: 1; min-width: 0; justify-content: flex-start; text-align: left; font-weight: 500; }
+  .table-cards tr.rowc td.pri-paid { order: 3; }
+  .table-cards tr.rowc td.chev-cell { order: 4; display: flex; padding: .55rem 0; color: var(--gray-2); transition: transform .15s; }
+  .table-cards tr.rowc td.chev-cell::before { display: none; }
+  .table-cards tr.rowc.open td.chev-cell { transform: rotate(180deg); }
+  .table-cards tr.rowc td.more { order: 5; display: none; width: 100%; }
+  .table-cards tr.rowc.open td.more { display: flex; }
+  .table-cards tr.rowc.open td.more.first { margin-top: .1rem; padding-top: .7rem; border-top: 1px solid var(--soft); }
+}

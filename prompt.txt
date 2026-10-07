@@ -1,6 +1,8 @@
-1. tell me how to remove past records in supabase to start clean
-2. also i want to implement a forgot password for attendees but only send the request to the admin and the admin can give the password back to the participant via email and button, for example, i forgot my password and i will request a forgot password and it will show to the admin inbox in navbar and the admin can review and if the admin accepts, it will email the participants their password
-3. remove email confirmation
+
+
+ 1. add a note to registering/waiting for approval participants to check email or spam mail
+ 2. and fix the styling for approved participants, buttons are not centered, the Activate your account and Your account is active pages
+
 
 
 

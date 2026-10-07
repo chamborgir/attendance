@@ -1,20 +1,26 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import {
     ArrowLeft,
+    ImagePlus,
     LoaderCircle,
     LogIn,
     Mail,
     QrCode,
-    UserPlus,
+    Send,
+    X,
 } from "lucide-react";
 import { supabase } from "../supabase";
 import { Notice } from "../lib/ui.jsx";
 import { SCHOOLS } from "../lib/schools.js";
+import { compressImage, kb } from "../lib/image.js";
+import { savedRegistration, submitRegistration } from "../lib/register.js";
+import RegistrationStatus from "./RegistrationStatus.jsx";
 
 const COPY = {
     register: {
         title: "Register for the event",
-        lead: "Get your participant number and QR code to scan at every session.",
+        lead: "Choose a password and attach your proof of payment. Once the organizers approve it, we email you a link to activate your account.",
     },
     login: { title: "Welcome back", lead: "Sign in to see your QR code." },
     forgot: {
@@ -24,15 +30,22 @@ const COPY = {
 };
 
 export default function Auth() {
-    const [mode, setMode] = useState("register");
+    const { state } = useLocation();
+    const [mode, setMode] = useState(
+        () => state?.mode || (savedRegistration() ? "status" : "register"),
+    );
     const [f, setF] = useState({
         name: "",
         school: "",
         email: "",
         password: "",
     });
+    const [proof, setProof] = useState(null); // { blob, ext, size, originalSize, preview }
+    const [packing, setPacking] = useState(false);
+    const [step, setStep] = useState("");
     const [msg, setMsg] = useState(null);
     const [busy, setBusy] = useState(false);
+    const fileRef = useRef(null);
     const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
     const register = mode === "register";
     const forgot = mode === "forgot";
@@ -42,11 +55,72 @@ export default function Auth() {
         setMsg(null);
     };
 
+    const clearProof = () => {
+        if (proof?.preview) URL.revokeObjectURL(proof.preview);
+        setProof(null);
+        if (fileRef.current) fileRef.current.value = "";
+    };
+
+    const pick = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setMsg(null);
+        setPacking(true);
+        try {
+            const out = await compressImage(file);
+            if (proof?.preview) URL.revokeObjectURL(proof.preview);
+            setProof({
+                ...out,
+                size: out.blob.size,
+                preview: URL.createObjectURL(out.blob),
+            });
+        } catch (err) {
+            clearProof();
+            setMsg({ kind: "error", text: err.message });
+        } finally {
+            setPacking(false);
+        }
+    };
+
     const submit = async (e) => {
         e.preventDefault();
-        setBusy(true);
         setMsg(null);
 
+        if (register) {
+            if (!proof)
+                return setMsg({
+                    kind: "error",
+                    text: "Please attach your proof of payment.",
+                });
+            setBusy(true);
+            try {
+                await submitRegistration(
+                    {
+                        name: f.name.trim(),
+                        school: f.school,
+                        email: f.email,
+                        password: f.password,
+                        proof,
+                    },
+                    setStep,
+                );
+                clearProof();
+                setMode("status");
+            } catch (err) {
+                setMsg({
+                    kind: "error",
+                    text: err.code
+                        ? err.message
+                        : "Could not send your registration. Check your connection and tap the button again. Nothing will be duplicated.",
+                });
+            } finally {
+                setBusy(false);
+                setStep("");
+            }
+            return;
+        }
+
+        setBusy(true);
         if (forgot) {
             const { error } = await supabase.rpc("request_password_reset", {
                 p_email: f.email.trim(),
@@ -64,34 +138,46 @@ export default function Auth() {
             });
         }
 
-        const creds = { email: f.email.trim(), password: f.password };
-        const { data, error } = register
-            ? await supabase.auth.signUp({
-                  ...creds,
-                  options: {
-                      data: {
-                          full_name: f.name.trim(),
-                          school: f.school.trim(),
-                      },
-                  },
-              })
-            : await supabase.auth.signInWithPassword(creds);
+        const { error } = await supabase.auth.signInWithPassword({
+            email: f.email.trim(),
+            password: f.password,
+        });
         setBusy(false);
-        if (error) return setMsg({ kind: "error", text: error.message });
-        if (register && !data.session)
+        if (error) {
             setMsg({
-                kind: "ok",
-                text: "Account created. Check your email to confirm, then sign in.",
+                kind: "error",
+                text: /not confirmed/i.test(error.message)
+                    ? "Your account is not active yet. It becomes active after the organizers approve your registration and you tap the activation link in your email."
+                    : error.message,
             });
+        }
     };
 
-    const Icon = busy ? null : forgot ? Mail : register ? UserPlus : LogIn;
+    if (mode === "status") {
+        return (
+            <div className="auth">
+                <div className="logo">
+                    <QrCode size={26} aria-hidden="true" />
+                </div>
+                <RegistrationStatus
+                    onSignIn={() => go("login")}
+                    onRegisterAgain={() => go("register")}
+                />
+            </div>
+        );
+    }
+
+    const SubmitIcon = forgot ? Mail : register ? Send : LogIn;
     const label = busy
-        ? "Please wait"
+        ? step === "upload"
+            ? "Uploading proof"
+            : step === "save"
+              ? "Saving registration"
+              : "Please wait"
         : forgot
           ? "Send request"
           : register
-            ? "Create account"
+            ? "Submit registration"
             : "Sign in";
 
     return (
@@ -112,6 +198,7 @@ export default function Auth() {
                                 value={f.name}
                                 onChange={set("name")}
                                 autoComplete="name"
+                                maxLength={120}
                             />
                         </label>
                         <label>
@@ -141,21 +228,91 @@ export default function Auth() {
                         value={f.email}
                         onChange={set("email")}
                         autoComplete="email"
+                        maxLength={254}
                     />
                 </label>
+
+                {register && (
+                    <div className="field-group">
+                        <span className="group-label">Proof of payment</span>
+                        <input
+                            ref={fileRef}
+                            id="proof"
+                            className="sr"
+                            type="file"
+                            accept="image/*"
+                            onChange={pick}
+                            disabled={busy || packing}
+                        />
+                        {!proof ? (
+                            <label
+                                htmlFor="proof"
+                                className={
+                                    "dropzone" + (packing ? " busy" : "")
+                                }
+                            >
+                                {packing ? (
+                                    <LoaderCircle
+                                        size={22}
+                                        className="spin"
+                                        aria-hidden="true"
+                                    />
+                                ) : (
+                                    <ImagePlus size={22} aria-hidden="true" />
+                                )}
+                                <span>
+                                    {packing
+                                        ? "Shrinking your picture"
+                                        : "Attach a screenshot or photo of your receipt"}
+                                </span>
+                            </label>
+                        ) : (
+                            <div className="proof-preview">
+                                <img
+                                    src={proof.preview}
+                                    alt="Your proof of payment"
+                                />
+                                <div>
+                                    <strong>Ready to send</strong>
+                                    <span className="muted small-text">
+                                        Reduced from {kb(proof.originalSize)} to{" "}
+                                        {kb(proof.size)}
+                                    </span>
+                                </div>
+                                <button
+                                    type="button"
+                                    className="icon-btn"
+                                    onClick={clearProof}
+                                    disabled={busy}
+                                    aria-label="Remove picture"
+                                >
+                                    <X size={18} aria-hidden="true" />
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                )}
+
                 {!forgot && (
                     <label>
                         Password
                         <input
                             required
                             type="password"
-                            minLength={6}
+                            minLength={register ? 8 : 6}
+                            maxLength={72}
                             value={f.password}
                             onChange={set("password")}
                             autoComplete={
                                 register ? "new-password" : "current-password"
                             }
                         />
+                        {register && (
+                            <span className="muted small-text">
+                                At least 8 characters. You will use it to sign
+                                in after your account is activated.
+                            </span>
+                        )}
                     </label>
                 )}
                 {mode === "login" && (
@@ -167,7 +324,7 @@ export default function Auth() {
                         Forgot password?
                     </button>
                 )}
-                <button className="primary" disabled={busy}>
+                <button className="primary" disabled={busy || packing}>
                     {busy ? (
                         <LoaderCircle
                             size={18}
@@ -175,7 +332,7 @@ export default function Auth() {
                             aria-hidden="true"
                         />
                     ) : (
-                        <Icon size={18} aria-hidden="true" />
+                        <SubmitIcon size={18} aria-hidden="true" />
                     )}
                     {label}
                 </button>
@@ -191,7 +348,9 @@ export default function Auth() {
                 </p>
             ) : (
                 <p className="muted center">
-                    {register ? "Already registered?" : "Need an account?"}{" "}
+                    {register
+                        ? "Already have an account?"
+                        : "Need to register?"}{" "}
                     <button
                         className="link"
                         onClick={() => go(register ? "login" : "register")}

@@ -8,6 +8,8 @@ import {
     logMatches,
     usePaging,
     useSort,
+    ChevCell,
+    useExpandable,
 } from "../lib/table.jsx";
 import { FilterPanel, SearchInput } from "../lib/ui.jsx";
 
@@ -37,6 +39,7 @@ export default function AdminAttendees({
     const [q, setQ] = useState("");
     const [show, setShow] = useState("all"); // all | recorded | missing
     const { sort, setSort, toggle, sortRows } = useSort("no");
+    const { rowProps } = useExpandable();
 
     // participants who have at least one scan matching the day / session / time in-out filters
     const matchedIds = useMemo(
@@ -137,16 +140,24 @@ export default function AdminAttendees({
                     </thead>
                     <tbody>
                         {visible.map((p) => (
-                            <tr key={p.id}>
-                                <td data-label="No.">
+                            <tr key={p.id} {...rowProps(p.id)}>
+                                <td data-label="No." className="pri">
                                     <b>{p.participant_no}</b>
                                 </td>
-                                <td data-label="Name">{p.full_name}</td>
-                                <td data-label="School">{p.school}</td>
-                                <td data-label="Email" className="muted">
+                                <td data-label="Name" className="pri pri-name">
+                                    {p.full_name}
+                                </td>
+                                <td data-label="School" className="more first">
+                                    {p.school}
+                                </td>
+                                <td data-label="Email" className="more muted">
                                     {p.email}
                                 </td>
-                                <td data-label="Paid" className="tick">
+                                <td
+                                    data-label="Paid"
+                                    className="tick pri pri-paid"
+                                    onClick={(e) => e.stopPropagation()}
+                                >
                                     <input
                                         type="checkbox"
                                         checked={p.is_paid}
@@ -156,6 +167,7 @@ export default function AdminAttendees({
                                         aria-label={`Paid: ${p.full_name}`}
                                     />
                                 </td>
+                                <ChevCell />
                             </tr>
                         ))}
                         {rows.length === 0 && (

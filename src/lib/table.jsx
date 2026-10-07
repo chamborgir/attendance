@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import {
     ArrowDown,
     ArrowUp,
+    ChevronDown,
     ChevronsUpDown,
     LogIn,
     LogOut,
 } from "lucide-react";
+import { useMediaQuery } from "./ui.jsx";
 
 /* ---------- sorting ---------- */
 
@@ -164,6 +166,48 @@ export function MoreButton({ remaining, onClick }) {
         <button className="btn more" onClick={onClick}>
             Show more ({remaining} left)
         </button>
+    );
+}
+
+/* ---------- tap a row to expand it (phones only) ---------- */
+
+export function useExpandable() {
+    const phone = useMediaQuery("(max-width: 720px)");
+    const [open, setOpen] = useState(() => new Set());
+    const toggle = (id) =>
+        setOpen((s) => {
+            const n = new Set(s);
+            if (n.has(id)) n.delete(id);
+            else n.add(id);
+            return n;
+        });
+    const rowProps = (id) =>
+        phone
+            ? {
+                  className: "rowc" + (open.has(id) ? " open" : ""),
+                  onClick: () => toggle(id),
+                  onKeyDown: (e) => {
+                      if (
+                          e.target === e.currentTarget &&
+                          (e.key === "Enter" || e.key === " ")
+                      ) {
+                          e.preventDefault();
+                          toggle(id);
+                      }
+                  },
+                  tabIndex: 0,
+                  "aria-expanded": open.has(id),
+              }
+            : {};
+    return { rowProps };
+}
+
+// the little arrow at the end of a collapsed card (hidden on desktop by CSS)
+export function ChevCell() {
+    return (
+        <td className="chev-cell" aria-hidden="true">
+            <ChevronDown size={18} />
+        </td>
     );
 }
 

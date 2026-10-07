@@ -14,6 +14,8 @@ import {
     logMatches,
     usePaging,
     useSort,
+    ChevCell,
+    useExpandable,
 } from "../lib/table.jsx";
 import { FilterPanel, SearchInput } from "../lib/ui.jsx";
 
@@ -41,6 +43,7 @@ export default function AdminLog({ logs, byId, filters, setFilters }) {
     const [q, setQ] = useState("");
     const [exporting, setExporting] = useState(false);
     const { sort, setSort, toggle, sortRows } = useSort("time", "desc");
+    const { rowProps } = useExpandable();
 
     const getters = useMemo(
         () => ({
@@ -178,26 +181,38 @@ export default function AdminLog({ logs, byId, filters, setFilters }) {
                         {visible.map((l) => {
                             const p = byId.get(l.participant_id);
                             return (
-                                <tr key={l.id}>
-                                    <td data-label="Time" className="muted">
+                                <tr key={l.id} {...rowProps(l.id)}>
+                                    <td
+                                        data-label="Time"
+                                        className="more first muted"
+                                    >
                                         {formatTime(l.scanned_at)}
                                     </td>
-                                    <td data-label="No.">
+                                    <td data-label="No." className="pri">
                                         <b>{p?.participant_no ?? ""}</b>
                                     </td>
-                                    <td data-label="Name">
+                                    <td
+                                        data-label="Name"
+                                        className="pri pri-name"
+                                    >
                                         {p?.full_name ?? ""}
                                     </td>
-                                    <td data-label="School">
+                                    <td data-label="School" className="more">
                                         {p?.school ?? ""}
                                     </td>
-                                    <td data-label="Day">{l.event_day}</td>
-                                    <td data-label="Session">
+                                    <td data-label="Day" className="more">
+                                        {l.event_day}
+                                    </td>
+                                    <td data-label="Session" className="more">
                                         {cap(l.session)}
                                     </td>
-                                    <td data-label="Action">
+                                    <td
+                                        data-label="Action"
+                                        className="pri pri-paid"
+                                    >
                                         <ActionBadge action={l.action} />
                                     </td>
+                                    <ChevCell />
                                 </tr>
                             );
                         })}

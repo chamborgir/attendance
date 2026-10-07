@@ -8,6 +8,7 @@ import {
     useLocation,
 } from "react-router-dom";
 import {
+    BadgeCheck,
     LayoutDashboard,
     LogOut,
     Menu,
@@ -20,6 +21,12 @@ import Auth from "./pages/Auth.jsx";
 import Ticket from "./pages/Ticket.jsx";
 import Scanner from "./pages/Scanner.jsx";
 import Admin from "./pages/Admin.jsx";
+import Approvals from "./pages/Approvals.jsx";
+import Activate from "./pages/Activate.jsx";
+import ResetPassword from "./pages/ResetPassword.jsx";
+import Inbox from "./pages/Inbox.jsx";
+
+import { usePendingCount } from "./lib/requests.js";
 
 const HOME = { participant: "/ticket", staff: "/scan", admin: "/admin" };
 const AuthCtx = createContext({ loading: true, profile: null });
@@ -62,6 +69,10 @@ function Header() {
     const [open, setOpen] = useState(false);
     const { pathname } = useLocation();
     const ref = useRef(null);
+    const pendingApprovals = usePendingCount(
+        profile?.role === "admin",
+        "registrations",
+    );
 
     // close the menu after navigating
     useEffect(() => {
@@ -92,8 +103,15 @@ function Header() {
         links.push({ to: "/ticket", label: "My ticket", Icon: QrCode });
     if (profile.role !== "participant")
         links.push({ to: "/scan", label: "Scan", Icon: ScanLine });
-    if (profile.role === "admin")
+    if (profile.role === "admin") {
         links.push({ to: "/admin", label: "Dashboard", Icon: LayoutDashboard });
+        links.push({
+            to: "/approvals",
+            label: "Approvals",
+            Icon: BadgeCheck,
+            badge: pendingApprovals,
+        });
+    }
 
     return (
         <header className="bar" ref={ref}>
@@ -115,13 +133,24 @@ function Header() {
                     ) : (
                         <Menu size={20} aria-hidden="true" />
                     )}
+                    {pendingApprovals > 0 && !open && (
+                        <span className="pip dot-only" aria-hidden="true" />
+                    )}
                 </button>
 
                 <nav id="main-nav" className={open ? "nav open" : "nav"}>
-                    {links.map(({ to, label, Icon }) => (
+                    {links.map(({ to, label, Icon, badge }) => (
                         <NavLink key={to} to={to}>
                             <Icon size={18} aria-hidden="true" />
                             {label}
+                            {badge > 0 && (
+                                <span
+                                    className="pip"
+                                    aria-label={`${badge} waiting`}
+                                >
+                                    {badge}
+                                </span>
+                            )}
                         </NavLink>
                     ))}
                     <button
@@ -176,7 +205,32 @@ export default function App() {
                                 </Guard>
                             }
                         />
+                        <Route
+                            path="/approvals"
+                            element={
+                                <Guard roles={["admin"]}>
+                                    <Approvals />
+                                </Guard>
+                            }
+                        />
+                        <Route
+                            path="/reset-password"
+                            element={<ResetPassword />}
+                        />
+                        <Route
+                            path="/inbox"
+                            element={
+                                <Guard roles={["admin"]}>
+                                    <Inbox />
+                                </Guard>
+                            }
+                        />
+                        <Route path="/activate" element={<Activate />} />
                         <Route path="*" element={<Navigate to="/" replace />} />
+                        <Route
+                            path="/reset-password"
+                            element={<ResetPassword />}
+                        />
                     </Routes>
                 </main>
             </BrowserRouter>
