@@ -28,6 +28,7 @@ import Activate from "./pages/Activate.jsx";
 import ResetPassword from "./pages/ResetPassword.jsx";
 import Inbox from "./pages/Inbox.jsx";
 
+import { ThemeToggle } from "./lib/theme.jsx";
 import { usePendingCount } from "./lib/requests.js";
 
 const HOME = { participant: "/ticket", staff: "/scan", admin: "/admin" };
@@ -141,7 +142,7 @@ function Header() {
                     ) : (
                         <Menu size={20} aria-hidden="true" />
                     )}
-                    {pendingApprovals > 0 && !open && (
+                    {pending > 0 && !open && (
                         <span className="pip dot-only" aria-hidden="true" />
                     )}
                 </button>
@@ -161,6 +162,7 @@ function Header() {
                             )}
                         </NavLink>
                     ))}
+                    <ThemeToggle variant="nav" />
                     <button
                         className="nav-out"
                         onClick={() => supabase.auth.signOut()}
@@ -172,6 +174,12 @@ function Header() {
             </div>
         </header>
     );
+}
+
+// sign-in, activation and reset pages have no menu, so the toggle floats in a corner
+function GuestTheme() {
+    const { profile } = useAuth();
+    return profile ? null : <ThemeToggle variant="float" />;
 }
 
 function Home() {
@@ -186,6 +194,7 @@ export default function App() {
         <AuthProvider>
             <BrowserRouter>
                 <Header />
+                <GuestTheme />{" "}
                 <main>
                     <Routes>
                         <Route path="/" element={<Home />} />

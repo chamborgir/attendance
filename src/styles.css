@@ -7,6 +7,12 @@
   --soft: #f5f5f5;
   --wash: #fafafa;
   --white: #fff;
+  --bar: rgba(255, 255, 255, .85);
+  --ring: rgba(0, 0, 0, .08);
+  --primary-hover: #262626;
+  --ticket-bg: #000;
+  --ticket-fg: #fff;
+  color-scheme: light;
   --r-sm: 10px;
   --r: 14px;
   --r-lg: 20px;
@@ -44,7 +50,7 @@ b, strong { font-weight: 600; }
 /* ---------- header and nav ---------- */
 .bar {
   position: sticky; top: 0; z-index: 20;
-  background: rgba(255, 255, 255, .85);
+  background: var(--bar);
   -webkit-backdrop-filter: saturate(180%) blur(12px); backdrop-filter: saturate(180%) blur(12px);
   border-bottom: 1px solid var(--line);
 }
@@ -77,7 +83,7 @@ input:not([type=checkbox]), select {
   transition: border-color .15s, box-shadow .15s;
 }
 input::placeholder { color: var(--gray-2); }
-input:focus, select:focus { outline: none; border-color: var(--black); box-shadow: 0 0 0 3px rgba(0, 0, 0, .08); }
+input:focus, select:focus { outline: none; border-color: var(--black); box-shadow: 0 0 0 3px var(--ring); }
 select {
   -webkit-appearance: none; appearance: none; cursor: pointer;
   background-image: var(--chevron); background-repeat: no-repeat;
@@ -104,7 +110,7 @@ button:active:not(:disabled) { transform: scale(.98); }
 button:disabled { opacity: .45; cursor: default; }
 button:focus-visible, a:focus-visible { outline: 2px solid var(--black); outline-offset: 2px; }
 button.primary { background: var(--black); border-color: var(--black); color: var(--white); }
-button.primary:hover:not(:disabled) { background: #262626; }
+button.primary:hover:not(:disabled) { background: var(--primary-hover); }
 button.small { height: 34px; padding: 0 .75rem; font-size: .85rem; }
 button.link { height: auto; padding: 0; border: 0; background: none; color: var(--black); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 button.link:hover:not(:disabled) { background: none; }
@@ -152,13 +158,13 @@ button.link svg { vertical-align: -3px; margin-right: .25rem; }
 /* ---------- participant ticket ---------- */
 .ticket {
   display: flex; flex-direction: column; align-items: center; gap: 1.1rem;
-  padding: 1.5rem; border-radius: 28px; background: var(--black); color: var(--white); text-align: center;
+  padding: 1.5rem; border-radius: 28px; background: var(--ticket-bg); color: var(--ticket-fg); text-align: center;
 }
 .t-who { align-self: stretch; text-align: left; }
 .t-name { margin: 0; font-size: 1.05rem; font-weight: 600; }
 .t-school { margin: 0; color: var(--gray-2); font-size: .9rem; }
 .t-no { font-size: clamp(2.8rem, 15vw, 4rem); font-weight: 700; letter-spacing: -0.045em; line-height: 1; }
-.t-qr { padding: 16px; border-radius: 20px; background: var(--white); line-height: 0; }
+.t-qr { padding: 16px; border-radius: 20px; background: #fff; line-height: 0; }
 .t-qr svg { width: min(240px, 62vw); height: auto; }
 .t-hint { margin: 0; color: var(--gray-2); font-size: .85rem; }
 
@@ -183,7 +189,7 @@ button.link svg { vertical-align: -3px; margin-right: .25rem; }
 .field-group { display: grid; gap: .4rem; }
 .group-label { margin: 0; font-size: .875rem; font-weight: 500; }
 
-.camera { position: relative; overflow: hidden; border-radius: var(--r-lg); background: var(--black); }
+.camera { position: relative; overflow: hidden; border-radius: var(--r-lg); background: #000; }
 .camera::after { content: ""; position: absolute; inset: 16%; border: 2px solid rgba(255, 255, 255, .85); border-radius: 18px; pointer-events: none; }
 .result {
   display: flex; align-items: center; gap: .9rem; margin: .75rem 0; padding: 1rem 1.1rem;
@@ -418,7 +424,7 @@ button.more { width: 100%; margin-top: .75rem; }
 .proof img { display: block; width: 100%; max-height: min(55vh, 420px); object-fit: contain; }
 .proof-open {
   position: absolute; right: .5rem; bottom: .5rem; display: inline-flex; align-items: center; gap: .3rem;
-  padding: .3rem .6rem; border-radius: 999px; background: rgba(0, 0, 0, .75); color: var(--white); font-size: .78rem; text-decoration: none;
+  padding: .3rem .6rem; border-radius: 999px; background: rgba(0, 0, 0, .75); color: #fff; font-size: .78rem; text-decoration: none;
 }
 
 
@@ -454,3 +460,32 @@ button.more { width: 100%; margin-top: .75rem; }
 }
 .spam-note svg { flex: none; margin-top: 2px; }
 .spam-note strong { letter-spacing: .02em; text-transform: uppercase; }
+
+
+/* v9: light and dark themes. Dark is a dimmed gray, not pure black.
+   The page follows the device setting until the person picks one with the toggle. */
+:root[data-theme="dark"] {
+  --black: #f1f1f3; --ink: #e2e2e5; --gray: #a0a0a8; --gray-2: #74747c;
+  --line: #3b3c42; --soft: #2d2e33; --wash: #28292d; --white: #232427;
+  --bar: rgba(35, 36, 39, .85); --ring: rgba(255, 255, 255, .14); --primary-hover: #d6d6da;
+  --ticket-bg: #2f3036; --ticket-fg: #f1f1f3; --shadow: 0 10px 30px rgba(0, 0, 0, .4);
+  --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23232427' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a0a0a8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --black: #f1f1f3; --ink: #e2e2e5; --gray: #a0a0a8; --gray-2: #74747c;
+    --line: #3b3c42; --soft: #2d2e33; --wash: #28292d; --white: #232427;
+    --bar: rgba(35, 36, 39, .85); --ring: rgba(255, 255, 255, .14); --primary-hover: #d6d6da;
+    --ticket-bg: #2f3036; --ticket-fg: #f1f1f3; --shadow: 0 10px 30px rgba(0, 0, 0, .4);
+    --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23232427' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+    --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a0a0a8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    color-scheme: dark;
+  }
+}
+body, .card, .bar, .scroll, input, select, button { transition-property: background-color, border-color, color; transition-duration: .15s; }
+.theme-float { position: fixed; top: calc(.75rem + env(safe-area-inset-top)); right: .75rem; z-index: 30; width: 42px; height: 42px; }
+
+/* v9b: the hidden file input was as wide as the form and made the page scroll sideways */
+input.sr:not([type=checkbox]) { width: 1px; height: 1px; padding: 0; border: 0; }
