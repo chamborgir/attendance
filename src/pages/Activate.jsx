@@ -47,11 +47,11 @@ export default function Activate() {
     };
 
     return (
-        <div className="auth">
+        <div className="auth auth-center">
+            {" "}
             <div className="logo">
                 <QrCode size={26} aria-hidden="true" />
             </div>
-
             {done ? (
                 <>
                     <h1>Your account is active</h1>

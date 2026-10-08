@@ -1,63 +1,56 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { KeyRound, LoaderCircle, QrCode } from "lucide-react";
 import { supabase } from "../supabase";
 import { Notice } from "../lib/ui.jsx";
 
-// Opened from the reset email Supabase sends after an admin approves the request.
+// Opened from the reset email: /reset-password?token_hash=...
+// The link is only used when the person saves a new password, so email scanners cannot use it up.
 export default function ResetPassword() {
     const navigate = useNavigate();
-    const [ready, setReady] = useState(null); // null = checking, true = link accepted, false = bad link
+    const [params] = useSearchParams();
+    const tokenHash = params.get("token_hash");
     const [password, setPassword] = useState("");
     const [busy, setBusy] = useState(false);
     const [msg, setMsg] = useState(null);
-
-    useEffect(() => {
-        let alive = true;
-        const { data } = supabase.auth.onAuthStateChange((event, session) => {
-            if (
-                alive &&
-                (event === "PASSWORD_RECOVERY" ||
-                    (event === "SIGNED_IN" && session))
-            )
-                setReady(true);
-        });
-        // the link is read from the address bar a moment after the page opens
-        const t = setTimeout(async () => {
-            const { data: s } = await supabase.auth.getSession();
-            if (alive) setReady(!!s.session);
-        }, 1500);
-        return () => {
-            alive = false;
-            clearTimeout(t);
-            data.subscription.unsubscribe();
-        };
-    }, []);
+    const [bad, setBad] = useState(!tokenHash);
 
     const submit = async (e) => {
         e.preventDefault();
         setBusy(true);
         setMsg(null);
+        const { error: linkError } = await supabase.auth.verifyOtp({
+            type: "recovery",
+            token_hash: tokenHash,
+        });
+        if (linkError) {
+            setBusy(false);
+            return setBad(true);
+        }
         const { error } = await supabase.auth.updateUser({ password });
         if (error) {
+            await supabase.auth.signOut();
             setBusy(false);
-            return setMsg({ kind: "error", text: error.message });
+            return setMsg({
+                kind: "error",
+                text: `${error.message} Ask the organizers for a new link if this keeps happening.`,
+            });
         }
         await supabase.auth.signOut();
         navigate("/", { replace: true, state: { mode: "login" } });
     };
 
     return (
-        <div className="auth">
+        <div className="auth auth-center">
             <div className="logo">
                 <QrCode size={26} aria-hidden="true" />
             </div>
             <h1>Choose a new password</h1>
-            {ready === false ? (
+            {bad ? (
                 <div className="card">
                     <Notice kind="error">
                         This link is not valid any more. It may have expired or
-                        already been used. Ask the organizers for a new one.
+                        already been used. Request a new one.
                     </Notice>
                     <button
                         onClick={() =>
@@ -72,7 +65,7 @@ export default function ResetPassword() {
                 </div>
             ) : (
                 <form className="card" onSubmit={submit}>
-                    <label>
+                    <label style={{ textAlign: "left", width: "100%" }}>
                         New password
                         <input
                             required
@@ -82,14 +75,13 @@ export default function ResetPassword() {
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             autoComplete="new-password"
-                            disabled={!ready}
                         />
                         <span className="muted small-text">
                             At least 8 characters.
                         </span>
                     </label>
-                    <button className="primary" disabled={busy || !ready}>
-                        {busy || ready === null ? (
+                    <button className="primary" disabled={busy}>
+                        {busy ? (
                             <LoaderCircle
                                 size={18}
                                 className="spin"

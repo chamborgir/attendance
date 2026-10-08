@@ -58,11 +58,20 @@ export default function Inbox() {
         setWorking(true);
         setMsg(null);
         try {
-            await callApi("password-requests", { action: "approve", id: r.id });
-            setMsg({
-                kind: "ok",
-                text: `Supabase sent a password reset email to ${r.email}.`,
+            const out = await callApi("password-requests", {
+                action: "approve",
+                id: r.id,
             });
+            if (out.emailed)
+                setMsg({
+                    kind: "ok",
+                    text: `A reset email was sent to ${r.email}. Ask them to check spam too.`,
+                });
+            else
+                setMsg({
+                    kind: "error",
+                    text: `The email could not be sent (${out.reason}). Send them this link yourself: ${out.link}`,
+                });
         } catch (e) {
             setMsg({ kind: "error", text: e.message });
         }

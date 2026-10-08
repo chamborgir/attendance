@@ -9,6 +9,7 @@ import {
 } from "react-router-dom";
 import {
     BadgeCheck,
+    Inbox as InboxIcon,
     LayoutDashboard,
     LogOut,
     Menu,
@@ -16,6 +17,7 @@ import {
     ScanLine,
     X,
 } from "lucide-react";
+
 import { supabase } from "./supabase";
 import Auth from "./pages/Auth.jsx";
 import Ticket from "./pages/Ticket.jsx";
@@ -69,10 +71,10 @@ function Header() {
     const [open, setOpen] = useState(false);
     const { pathname } = useLocation();
     const ref = useRef(null);
-    const pendingApprovals = usePendingCount(
-        profile?.role === "admin",
-        "registrations",
-    );
+    const isAdmin = profile?.role === "admin";
+    const pendingRequests = usePendingCount(isAdmin);
+    const pendingApprovals = usePendingCount(isAdmin, "registrations");
+    const pending = pendingRequests + pendingApprovals;
 
     // close the menu after navigating
     useEffect(() => {
@@ -110,6 +112,12 @@ function Header() {
             label: "Approvals",
             Icon: BadgeCheck,
             badge: pendingApprovals,
+        });
+        links.push({
+            to: "/inbox",
+            label: "Inbox",
+            Icon: InboxIcon,
+            badge: pendingRequests,
         });
     }
 
@@ -213,6 +221,7 @@ export default function App() {
                                 </Guard>
                             }
                         />
+                        <Route path="/activate" element={<Activate />} />
                         <Route
                             path="/reset-password"
                             element={<ResetPassword />}
@@ -224,12 +233,6 @@ export default function App() {
                                     <Inbox />
                                 </Guard>
                             }
-                        />
-                        <Route path="/activate" element={<Activate />} />
-                        <Route path="*" element={<Navigate to="/" replace />} />
-                        <Route
-                            path="/reset-password"
-                            element={<ResetPassword />}
                         />
                     </Routes>
                 </main>

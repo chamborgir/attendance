@@ -6,6 +6,7 @@ import {
     LogIn,
     RefreshCw,
     XCircle,
+    MailWarning,
 } from "lucide-react";
 import { Notice } from "../lib/ui.jsx";
 import {
@@ -23,7 +24,7 @@ const VIEW = {
     approved: {
         Icon: CircleCheck,
         title: "Approved",
-        text: "Your registration is approved. Open the email we sent you (check spam too) and tap the activation link. Then sign in with the password you chose.",
+        text: "Your registration is approved. Open the email we sent you and tap the activation link. CHECK YOUR SPAM OR JUNK FOLDER if you cannot find it. Then sign in with the password you chose.",
     },
     active: {
         Icon: CircleCheck,
@@ -100,6 +101,16 @@ export default function RegistrationStatus({ onSignIn, onRegisterAgain }) {
                 <p className="muted">{text}</p>
                 {saved?.email && (
                     <p className="small-text muted">Sent for {saved.email}</p>
+                )}
+                {(status === "pending" || status === "approved") && (
+                    <p className="spam-note">
+                        <MailWarning size={20} aria-hidden="true" />
+                        <span>
+                            <strong>Check your spam or junk folder.</strong> Our
+                            email can land there. Mark it "Not spam" so the link
+                            works.
+                        </span>
+                    </p>
                 )}
                 {error && <Notice kind="error">{error}</Notice>}
 

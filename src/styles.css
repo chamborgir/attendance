@@ -439,3 +439,18 @@ button.more { width: 100%; margin-top: .75rem; }
   .table-cards tr.rowc.open td.more { display: flex; }
   .table-cards tr.rowc.open td.more.first { margin-top: .1rem; padding-top: .7rem; border-top: 1px solid var(--soft); }
 }
+
+
+/* v8: centered activation pages, spam reminder */
+.auth-center { text-align: center; }
+.auth-center .logo { margin-left: auto; margin-right: auto; }
+.auth-center .card { display: grid; gap: .9rem; justify-items: center; }
+.auth-center .card > button { width: 100%; }
+.auth-center .card > .notice { width: 100%; text-align: left; }
+.spam-note {
+  display: flex; align-items: flex-start; gap: .6rem; width: 100%; padding: .75rem .9rem;
+  border: 2px solid var(--black); border-radius: var(--r-sm); background: var(--soft);
+  text-align: left; font-size: .9rem; line-height: 1.4;
+}
+.spam-note svg { flex: none; margin-top: 2px; }
+.spam-note strong { letter-spacing: .02em; text-transform: uppercase; }

@@ -9,6 +9,7 @@ import {
     QrCode,
     Send,
     X,
+    MailWarning,
 } from "lucide-react";
 import { supabase } from "../supabase";
 import { Notice } from "../lib/ui.jsx";
@@ -187,6 +188,15 @@ export default function Auth() {
             </div>
             <h1>{COPY[mode].title}</h1>
             <p className="muted lead">{COPY[mode].lead}</p>
+            {mode !== "login" && (
+                <p className="spam-note" style={{ marginBottom: "1rem" }}>
+                    <MailWarning size={20} aria-hidden="true" />
+                    <span>
+                        <strong>Check your spam or junk folder.</strong> Emails
+                        from us can end up there.
+                    </span>
+                </p>
+            )}
 
             <form className="card" onSubmit={submit}>
                 {register && (
