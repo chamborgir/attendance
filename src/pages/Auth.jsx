@@ -20,8 +20,8 @@ import RegistrationStatus from "./RegistrationStatus.jsx";
 
 const COPY = {
     register: {
-        title: "Register for the event",
-        lead: "Choose a password and attach your proof of payment. Once the organizers approve it, we email you a link to activate your account.",
+        title: "Regional Math Wizard (RMW) and Regional Quiz Show (RQS)",
+        lead: "Fill up the form with your details and attach your proof of payment. Once the organizers approve it, an activation email will be sent to you.",
     },
     login: { title: "Welcome back", lead: "Sign in to see your QR code." },
     forgot: {
@@ -38,6 +38,8 @@ export default function Auth() {
     const [f, setF] = useState({
         name: "",
         school: "",
+        category: "",
+        participantType: "",
         email: "",
         password: "",
     });
@@ -99,6 +101,8 @@ export default function Auth() {
                     {
                         name: f.name.trim(),
                         school: f.school,
+                        category: f.category,
+                        participantType: f.participantType,
                         email: f.email,
                         password: f.password,
                         proof,
@@ -188,15 +192,6 @@ export default function Auth() {
             </div>
             <h1>{COPY[mode].title}</h1>
             <p className="muted lead">{COPY[mode].lead}</p>
-            {mode !== "login" && (
-                <p className="spam-note" style={{ marginBottom: "1rem" }}>
-                    <MailWarning size={20} aria-hidden="true" />
-                    <span>
-                        <strong>Check your spam or junk folder.</strong> Emails
-                        from us can end up there.
-                    </span>
-                </p>
-            )}
 
             <form className="card" onSubmit={submit}>
                 {register && (
@@ -226,6 +221,34 @@ export default function Auth() {
                                         {s}
                                     </option>
                                 ))}
+                            </select>
+                        </label>
+                        <label>
+                            Quizzer type
+                            <select
+                                required
+                                value={f.category}
+                                onChange={set("category")}
+                            >
+                                <option value="" disabled>
+                                    Select one
+                                </option>
+                                <option value="RMW">RMW Quizzer</option>
+                                <option value="RQS">RQS Quizzer</option>
+                            </select>
+                        </label>
+                        <label>
+                            Student or coach
+                            <select
+                                required
+                                value={f.participantType}
+                                onChange={set("participantType")}
+                            >
+                                <option value="" disabled>
+                                    Select one
+                                </option>
+                                <option value="Student">Student</option>
+                                <option value="Coach">Coach</option>
                             </select>
                         </label>
                     </>

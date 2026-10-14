@@ -1,10 +1,18 @@
+i want this app to be reusable in any event, so can we add a feature that admin can set Event Name/Title, Event duration and etc, and the event name will reflect on the user registration.
+for example i want to a add a 2 event in one day, RMW in the morning and RQS in the afternoon. make it possible.
 
 
- 1. inbox is missing, admin cant see when someone send request for forgot password
- 2. and fix the styling for approved participants, buttons are not centered, the Activate your account and Your account is active pages
-3. creating participants starts at P-0002 instead of 1, fix it
-4. emphasize CHECK SPAM EMAIL
+admin can then sort by event in dashboard
 
+for participants registration, i want them to fill up these and it must also reflect in the participant info admin dashboard
+Name 
+School or university
+RMW Quizzer or RQS Quizzer
+Student or Coach
+Email
+Proof of payment
+Password
 
+admin can sort participants by RMW or RQS
 
 

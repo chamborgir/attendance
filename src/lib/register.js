@@ -66,7 +66,7 @@ export async function getRegistrationStatus(id) {
 
 // proof: { blob, ext } from compressImage. onStep('upload' | 'save') drives the progress text.
 export async function submitRegistration(
-    { name, school, email, password, proof },
+    { name, school, category, participantType, email, password, proof },
     onStep = () => {},
 ) {
     const cleanEmail = email.trim().toLowerCase();
@@ -106,6 +106,8 @@ export async function submitRegistration(
                     id,
                     name,
                     school,
+                    category,
+                    participantType,
                     email: cleanEmail,
                     password,
                     proof: path,

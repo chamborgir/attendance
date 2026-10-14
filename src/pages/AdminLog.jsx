@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { FileSpreadsheet, LoaderCircle } from "lucide-react";
 import {
     ActionBadge,
+    ChevCell,
     DEFAULT_FILTERS,
     FilterBar,
     MoreButton,
@@ -12,18 +13,18 @@ import {
     excelDate,
     formatTime,
     logMatches,
+    useExpandable,
     usePaging,
     useSort,
-    ChevCell,
-    useExpandable,
 } from "../lib/table.jsx";
-import { FilterPanel, SearchInput } from "../lib/ui.jsx";
+import { FilterPanel, Notice, SearchInput } from "../lib/ui.jsx";
 
 const COLUMNS = [
     { id: "time", label: "time" },
     { id: "no", label: "number" },
     { id: "name", label: "name" },
     { id: "school", label: "school" },
+    { id: "category", label: "RMW or RQS" },
     { id: "day", label: "day" },
     { id: "session", label: "session" },
     { id: "action", label: "time in or out" },
@@ -34,6 +35,8 @@ const SHEET_COLUMNS = [
     { header: "Participant no.", width: 16 },
     { header: "Name", width: 28 },
     { header: "School", width: 36 },
+    { header: "RMW / RQS", width: 12 },
+    { header: "Student / Coach", width: 16 },
     { header: "Day", width: 8 },
     { header: "Session", width: 12 },
     { header: "Action", width: 12 },
@@ -42,6 +45,7 @@ const SHEET_COLUMNS = [
 export default function AdminLog({ logs, byId, filters, setFilters }) {
     const [q, setQ] = useState("");
     const [exporting, setExporting] = useState(false);
+    const [exportError, setExportError] = useState("");
     const { sort, setSort, toggle, sortRows } = useSort("time", "desc");
     const { rowProps } = useExpandable();
 
@@ -51,6 +55,7 @@ export default function AdminLog({ logs, byId, filters, setFilters }) {
             no: (l) => byId.get(l.participant_id)?.participant_no ?? "",
             name: (l) => byId.get(l.participant_id)?.full_name ?? "",
             school: (l) => byId.get(l.participant_id)?.school ?? "",
+            category: (l) => byId.get(l.participant_id)?.category ?? "",
             day: (l) => l.event_day,
             session: (l) => l.session,
             action: (l) => l.action,
@@ -64,7 +69,7 @@ export default function AdminLog({ logs, byId, filters, setFilters }) {
             if (!logMatches(l, filters)) return false;
             if (!s) return true;
             const p = byId.get(l.participant_id);
-            return `${p?.participant_no} ${p?.full_name} ${p?.school}`
+            return `${p?.participant_no} ${p?.full_name} ${p?.school} ${p?.category} ${p?.participant_type}`
                 .toLowerCase()
                 .includes(s);
         });
@@ -83,6 +88,7 @@ export default function AdminLog({ logs, byId, filters, setFilters }) {
     // exports exactly what the current search, filters and sorting show
     const exportExcel = async () => {
         setExporting(true);
+        setExportError("");
         try {
             const today = new Date().toISOString().slice(0, 10);
             await downloadXlsx(
@@ -96,11 +102,17 @@ export default function AdminLog({ logs, byId, filters, setFilters }) {
                         p.participant_no ?? "",
                         p.full_name ?? "",
                         p.school ?? "",
+                        p.category ?? "",
+                        p.participant_type ?? "",
                         l.event_day,
                         cap(l.session),
                         l.action === "time_in" ? "Time in" : "Time out",
                     ];
                 }),
+            );
+        } catch (err) {
+            setExportError(
+                err?.message || "The Excel file could not be created.",
             );
         } finally {
             setExporting(false);
@@ -113,7 +125,7 @@ export default function AdminLog({ logs, byId, filters, setFilters }) {
                 <SearchInput
                     value={q}
                     onChange={setQ}
-                    placeholder="Search name, number, school"
+                    placeholder="Search name, number, school, RMW, RQS"
                 />
                 <FilterPanel
                     activeCount={activeCount}
@@ -135,7 +147,7 @@ export default function AdminLog({ logs, byId, filters, setFilters }) {
                 <button
                     className="small"
                     onClick={exportExcel}
-                    disabled={!rows.length || exporting}
+                    disabled={exporting}
                 >
                     {exporting ? (
                         <LoaderCircle
@@ -149,6 +161,8 @@ export default function AdminLog({ logs, byId, filters, setFilters }) {
                     Export Excel
                 </button>
             </div>
+
+            {exportError && <Notice kind="error">{exportError}</Notice>}
 
             <div className="scroll">
                 <table className="table-cards">
@@ -165,6 +179,9 @@ export default function AdminLog({ logs, byId, filters, setFilters }) {
                             </SortTh>
                             <SortTh id="school" sort={sort} toggle={toggle}>
                                 School
+                            </SortTh>
+                            <SortTh id="category" sort={sort} toggle={toggle}>
+                                RMW/RQS
                             </SortTh>
                             <SortTh id="day" sort={sort} toggle={toggle}>
                                 Day
@@ -200,6 +217,11 @@ export default function AdminLog({ logs, byId, filters, setFilters }) {
                                     <td data-label="School" className="more">
                                         {p?.school ?? ""}
                                     </td>
+                                    <td data-label="RMW/RQS" className="more">
+                                        {[p?.category, p?.participant_type]
+                                            .filter(Boolean)
+                                            .join(" ")}
+                                    </td>
                                     <td data-label="Day" className="more">
                                         {l.event_day}
                                     </td>
@@ -218,7 +240,7 @@ export default function AdminLog({ logs, byId, filters, setFilters }) {
                         })}
                         {rows.length === 0 && (
                             <tr>
-                                <td colSpan={7} className="empty">
+                                <td colSpan={8} className="empty">
                                     No scans match these filters. New scans
                                     appear here instantly.
                                 </td>

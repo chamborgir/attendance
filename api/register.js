@@ -10,7 +10,7 @@ const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-export default async function handler(req, res) {
+async function register(req, res) {
     if (req.method !== "POST")
         return res.status(405).json({ ok: false, error: "method" });
     if (!url || !serviceKey)
@@ -30,6 +30,8 @@ export default async function handler(req, res) {
     const school = String(b.school || "")
         .trim()
         .slice(0, 120);
+    const category = String(b.category || "");
+    const type = String(b.participantType || "");
     const email = String(b.email || "")
         .trim()
         .toLowerCase();
@@ -40,6 +42,8 @@ export default async function handler(req, res) {
         !UUID.test(id) ||
         !name ||
         !school ||
+        !["RMW", "RQS"].includes(category) ||
+        !["Student", "Coach"].includes(type) ||
         email.length > 254 ||
         !EMAIL.test(email) ||
         password.length < 8 ||
@@ -85,7 +89,13 @@ export default async function handler(req, res) {
     }
 
     // 4. Create the inactive account
-    const meta = { full_name: name, school, pending: true };
+    const meta = {
+        full_name: name,
+        school,
+        category,
+        participant_type: type,
+        pending: true,
+    };
     let userId;
     let fresh = false;
     const { data: created, error: createError } =
@@ -127,6 +137,8 @@ export default async function handler(req, res) {
             id,
             full_name: name,
             school,
+            category,
+            participant_type: type,
             email,
             proof_path: proof,
             user_id: userId,
@@ -141,12 +153,32 @@ export default async function handler(req, res) {
         if (now) return res.status(200).json({ ok: true, status: now.status });
         if (fresh) await admin.auth.admin.deleteUser(userId).catch(() => {});
         const duplicate = insertError.code === "23505";
+        const missingColumn = /category|participant_type/.test(
+            insertError.message || "",
+        );
         return res.status(duplicate ? 409 : 500).json({
             ok: false,
             error: duplicate ? "already_submitted" : "server",
-            message: insertError.message,
+            message: missingColumn
+                ? "The database is missing the category / participant_type columns. Run supabase/fields.sql in the Supabase SQL Editor."
+                : insertError.message,
         });
     }
 
     return res.status(200).json({ ok: true, status: "pending" });
+}
+
+// whatever goes wrong, answer with JSON that says why (the server log has the details)
+export default async function handler(req, res) {
+    try {
+        await register(req, res);
+    } catch (e) {
+        console.error("register failed:", e);
+        if (!res.headersSent)
+            res.status(500).json({
+                ok: false,
+                error: "server",
+                message: e?.message || "Unexpected server error",
+            });
+    }
 }

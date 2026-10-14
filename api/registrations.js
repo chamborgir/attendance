@@ -64,11 +64,9 @@ export default async function handler(req, res) {
     if (req.method !== "POST")
         return res.status(405).json({ error: "Method not allowed" });
     if (!url || !serviceKey) {
-        return res
-            .status(500)
-            .json({
-                error: "Server is missing SUPABASE_SERVICE_ROLE_KEY or the Supabase URL",
-            });
+        return res.status(500).json({
+            error: "Server is missing SUPABASE_SERVICE_ROLE_KEY or the Supabase URL",
+        });
     }
 
     const admin = createClient(url, serviceKey, {
@@ -169,11 +167,9 @@ export default async function handler(req, res) {
     const userId = reg.user_id;
     if (!userId) {
         await undo();
-        return res
-            .status(409)
-            .json({
-                error: "This registration has no account behind it (it was made with the old form). Reject it and ask the person to register again.",
-            });
+        return res.status(409).json({
+            error: "This registration has no account behind it (it was made with the old form). Reject it and ask the person to register again.",
+        });
     }
     if (action === "resend" && reg.activated_at) {
         return res
@@ -187,27 +183,49 @@ export default async function handler(req, res) {
         .select("id")
         .eq("id", userId)
         .maybeSingle();
-    if (!existing) {
-        const { data: number, error: numberError } = await admin.rpc(
-            "next_participant_no",
-        );
-        const { error: profileError } = numberError
-            ? { error: numberError }
-            : await admin.from("profiles").insert({
-                  id: userId,
-                  full_name: reg.full_name,
-                  school: reg.school,
-                  email: reg.email,
-                  role: "participant",
-                  participant_no: number,
-                  is_paid: true,
-              });
-        if (profileError) {
+    if (!existing || !existing.participant_no) {
+        const fields = {
+            full_name: reg.full_name,
+            school: reg.school,
+            category: reg.category,
+            participant_type: reg.participant_type,
+            email: reg.email,
+            role: "participant",
+            is_paid: true,
+        };
+        // Numbers are handed out one after another. If two admins approve at the very same moment and are
+        // offered the same number, the database refuses the second one and we simply ask for the next number.
+        let problem = null;
+        for (let attempt = 0; attempt < 5; attempt += 1) {
+            const { data: number, error: numberError } = await admin.rpc(
+                "next_participant_no",
+            );
+            if (numberError) {
+                problem = numberError;
+                break;
+            }
+            // a profile can already exist without a number (made by an older version of the sign-up trigger): fill it in
+            const { error } = existing
+                ? await admin
+                      .from("profiles")
+                      .update({ ...fields, participant_no: number })
+                      .eq("id", userId)
+                : await admin
+                      .from("profiles")
+                      .insert({
+                          id: userId,
+                          ...fields,
+                          participant_no: number,
+                      });
+            problem = error;
+            if (!error || error.code !== "23505") break;
+        }
+        if (problem) {
             await undo();
             return res
                 .status(500)
                 .json({
-                    error: `Could not create the participant: ${profileError.message}`,
+                    error: `Could not create the participant: ${problem.message}`,
                 });
         }
     }
@@ -242,12 +260,10 @@ export default async function handler(req, res) {
         )
         .eq("id", id);
     if (sent.ok) return res.status(200).json({ ok: true, emailed: true });
-    return res
-        .status(200)
-        .json({
-            ok: true,
-            emailed: false,
-            reason: sent.reason,
-            link: activateUrl,
-        });
+    return res.status(200).json({
+        ok: true,
+        emailed: false,
+        reason: sent.reason,
+        link: activateUrl,
+    });
 }
