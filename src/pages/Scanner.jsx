@@ -1,14 +1,16 @@
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Scanner as QrScanner } from "@yudiel/react-qr-scanner";
 import {
     Check,
     CircleAlert,
     CircleCheck,
+    Lock,
     ScanLine,
     SlidersHorizontal,
 } from "lucide-react";
 import { supabase } from "../supabase";
-import { Modal, Segmented, useMediaQuery } from "../lib/ui.jsx";
+import { useAuth } from "../App.jsx";
+import { Modal, Notice, Segmented, useMediaQuery } from "../lib/ui.jsx";
 import { cap } from "../lib/table.jsx";
 
 const DAYS = [1, 2, 3].map((d) => ({ value: d, label: `Day ${d}` }));
@@ -22,30 +24,88 @@ const ACTIONS = [
 ];
 
 export default function Scanner() {
-    const [day, setDay] = useState(1);
-    const [session, setSession] = useState("morning");
-    const [action, setAction] = useState("time_in");
+    const { profile } = useAuth();
+    const isAdmin = profile?.role === "admin";
+    // the day, session and time in / out are shared: only an admin changes them, everyone's scanner follows
+    const [settings, setSettings] = useState(null); // { event_day, session, action }
+    const [loadError, setLoadError] = useState("");
+    const [saveError, setSaveError] = useState("");
     const [manual, setManual] = useState("");
     const [result, setResult] = useState(null);
     const [settingsOpen, setSettingsOpen] = useState(false);
     const phone = useMediaQuery("(max-width: 720px)");
     const last = useRef({ no: "", at: 0 });
 
-    const summary = `Day ${day}, ${cap(session)}, ${action === "time_in" ? "Time in" : "Time out"}`;
+    const loadSettings = useCallback(async () => {
+        const { data, error } = await supabase
+            .from("scan_settings")
+            .select("event_day, session, action")
+            .eq("id", 1)
+            .maybeSingle();
+        if (error || !data)
+            setLoadError(
+                "Could not load the scan settings. Check your connection and refresh.",
+            );
+        else {
+            setSettings(data);
+            setLoadError("");
+        }
+    }, []);
+
+    useEffect(() => {
+        const ch = supabase
+            .channel("scan-settings-live")
+            .on(
+                "postgres_changes",
+                { event: "UPDATE", schema: "public", table: "scan_settings" },
+                (p) => {
+                    setSettings({
+                        event_day: p.new.event_day,
+                        session: p.new.session,
+                        action: p.new.action,
+                    });
+                },
+            )
+            .subscribe((status) => {
+                if (status === "SUBSCRIBED") loadSettings();
+            }); // also catches changes missed while offline
+        const onVisible = () => {
+            if (document.visibilityState === "visible") loadSettings();
+        };
+        document.addEventListener("visibilitychange", onVisible);
+        return () => {
+            supabase.removeChannel(ch);
+            document.removeEventListener("visibilitychange", onVisible);
+        };
+    }, [loadSettings]);
+
+    const change = async (patch) => {
+        const before = settings;
+        setSettings({ ...settings, ...patch }); // shows at once, then the database confirms
+        setSaveError("");
+        const { error } = await supabase
+            .from("scan_settings")
+            .update(patch)
+            .eq("id", 1);
+        if (error) {
+            setSettings(before);
+            setSaveError("The change could not be saved. Please try again.");
+        }
+    };
+
+    const summary = settings
+        ? `Day ${settings.event_day}, ${cap(settings.session)}, ${settings.action === "time_in" ? "Time in" : "Time out"}`
+        : "Loading…";
 
     const submit = async (no) => {
-        const { data, error } = await supabase.rpc("record_scan", {
-            p_no: no,
-            p_day: day,
-            p_session: session,
-            p_action: action,
-        });
+        // only the number is sent: the server adds the day, session and time in / out itself
+        const { data, error } = await supabase.rpc("record_scan", { p_no: no });
         setResult(error ? { ok: false, error: error.message } : data);
     };
 
     const onScan = (codes) => {
         const no = codes?.[0]?.rawValue;
-        if (!no || settingsOpen) return; // don't record a scan while the settings are being changed
+        if (!no || settingsOpen || !settings) return; // don't record a scan while the settings are being changed
         const now = Date.now();
         // ignore the same code being re-read within 3 seconds
         if (no === last.current.no && now - last.current.at < 3000) return;
@@ -61,14 +121,26 @@ export default function Scanner() {
                 <div className="setting-text">
                     <strong>{summary}</strong>
                     <span className="muted">
-                        Applies to every scan until you change it.
+                        {isAdmin
+                            ? "Applies to every scanner, including all volunteers, until you change it."
+                            : "Set by the organizers. It changes here automatically."}
                     </span>
                 </div>
-                <button type="button" onClick={() => setSettingsOpen(true)}>
-                    <SlidersHorizontal size={18} aria-hidden="true" />
-                    Change
-                </button>
+                {isAdmin ? (
+                    <button
+                        type="button"
+                        onClick={() => setSettingsOpen(true)}
+                        disabled={!settings}
+                    >
+                        <SlidersHorizontal size={18} aria-hidden="true" />
+                        Change
+                    </button>
+                ) : (
+                    <Lock size={18} aria-hidden="true" className="muted" />
+                )}
             </div>
+
+            {loadError && <Notice kind="error">{loadError}</Notice>}
 
             <div className="camera">
                 <QrScanner
@@ -102,6 +174,9 @@ export default function Scanner() {
                             <span>
                                 {result.no} recorded
                                 {result.school ? `, ${result.school}` : ""}
+                                {result.day
+                                    ? ` · Day ${result.day}, ${cap(result.session)}, ${result.action === "time_in" ? "Time in" : "Time out"}`
+                                    : ""}
                             </span>
                         </>
                     )}
@@ -122,7 +197,7 @@ export default function Scanner() {
                 className="manual"
                 onSubmit={(e) => {
                     e.preventDefault();
-                    if (manual.trim()) submit(manual);
+                    if (manual.trim() && settings) submit(manual);
                     setManual("");
                 }}
             >
@@ -132,57 +207,64 @@ export default function Scanner() {
                     value={manual}
                     onChange={(e) => setManual(e.target.value)}
                 />
-                <button className="primary">
+                <button className="primary" disabled={!settings}>
                     <Check size={18} aria-hidden="true" />
                     Record
                 </button>
             </form>
 
-            <Modal
-                open={settingsOpen}
-                onClose={() => setSettingsOpen(false)}
-                sheet={phone}
-                title="Scan settings"
-                actions={
-                    <button
-                        type="button"
-                        className="primary"
-                        onClick={() => setSettingsOpen(false)}
-                    >
-                        Done
-                    </button>
-                }
-            >
-                <div className="sheet-fields">
-                    <div className="field-group">
-                        <p className="group-label">Day</p>
-                        <Segmented
-                            label="Day"
-                            value={day}
-                            onChange={setDay}
-                            options={DAYS}
-                        />
+            {isAdmin && settings && (
+                <Modal
+                    open={settingsOpen}
+                    onClose={() => setSettingsOpen(false)}
+                    sheet={phone}
+                    title="Scan settings"
+                    actions={
+                        <button
+                            type="button"
+                            className="primary"
+                            onClick={() => setSettingsOpen(false)}
+                        >
+                            Done
+                        </button>
+                    }
+                >
+                    <p className="muted">
+                        These apply to every scanner right away, including all
+                        volunteers.
+                    </p>
+                    <div className="sheet-fields">
+                        <div className="field-group">
+                            <p className="group-label">Day</p>
+                            <Segmented
+                                label="Day"
+                                value={settings.event_day}
+                                onChange={(v) => change({ event_day: v })}
+                                options={DAYS}
+                            />
+                        </div>
+                        <div className="field-group">
+                            <p className="group-label">Session</p>
+                            <Segmented
+                                label="Session"
+                                value={settings.session}
+                                onChange={(v) => change({ session: v })}
+                                options={SESSIONS}
+                            />
+                        </div>
+                        <div className="field-group">
+                            <p className="group-label">Time in or time out</p>
+                            <Segmented
+                                label="Time in or time out"
+                                value={settings.action}
+                                onChange={(v) => change({ action: v })}
+                                options={ACTIONS}
+                            />
+                        </div>
                     </div>
-                    <div className="field-group">
-                        <p className="group-label">Session</p>
-                        <Segmented
-                            label="Session"
-                            value={session}
-                            onChange={setSession}
-                            options={SESSIONS}
-                        />
-                    </div>
-                    <div className="field-group">
-                        <p className="group-label">Time in or time out</p>
-                        <Segmented
-                            label="Time in or time out"
-                            value={action}
-                            onChange={setAction}
-                            options={ACTIONS}
-                        />
-                    </div>
-                </div>
-            </Modal>
+                    {saveError && <Notice kind="error">{saveError}</Notice>}
+                </Modal>
+            )}
         </div>
     );
 }
