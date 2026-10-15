@@ -7,6 +7,7 @@ import {
     Lock,
     ScanLine,
     SlidersHorizontal,
+    VideoOff,
 } from "lucide-react";
 import { supabase } from "../supabase";
 import { useAuth } from "../App.jsx";
@@ -22,12 +23,16 @@ const ACTIONS = [
     { value: "time_in", label: "Time in" },
     { value: "time_out", label: "Time out" },
 ];
+const POWER = [
+    { value: true, label: "On" },
+    { value: false, label: "Off" },
+];
 
 export default function Scanner() {
     const { profile } = useAuth();
     const isAdmin = profile?.role === "admin";
     // the day, session and time in / out are shared: only an admin changes them, everyone's scanner follows
-    const [settings, setSettings] = useState(null); // { event_day, session, action }
+    const [settings, setSettings] = useState(null); // { event_day, session, action, scan_enabled }
     const [loadError, setLoadError] = useState("");
     const [saveError, setSaveError] = useState("");
     const [manual, setManual] = useState("");
@@ -39,7 +44,7 @@ export default function Scanner() {
     const loadSettings = useCallback(async () => {
         const { data, error } = await supabase
             .from("scan_settings")
-            .select("event_day, session, action")
+            .select("event_day, session, action, scan_enabled")
             .eq("id", 1)
             .maybeSingle();
         if (error || !data)
@@ -63,6 +68,7 @@ export default function Scanner() {
                         event_day: p.new.event_day,
                         session: p.new.session,
                         action: p.new.action,
+                        scan_enabled: p.new.scan_enabled,
                     });
                 },
             )
@@ -93,9 +99,13 @@ export default function Scanner() {
         }
     };
 
-    const summary = settings
-        ? `Day ${settings.event_day}, ${cap(settings.session)}, ${settings.action === "time_in" ? "Time in" : "Time out"}`
-        : "Loading…";
+    const enabled = settings ? settings.scan_enabled !== false : true;
+    const summary =
+        settings && !enabled
+            ? "Scanner is off"
+            : settings
+              ? `Day ${settings.event_day}, ${cap(settings.session)}, ${settings.action === "time_in" ? "Time in" : "Time out"}`
+              : "Loading…";
 
     const submit = async (no) => {
         // only the number is sent: the server adds the day, session and time in / out itself
@@ -105,7 +115,7 @@ export default function Scanner() {
 
     const onScan = (codes) => {
         const no = codes?.[0]?.rawValue;
-        if (!no || settingsOpen || !settings) return; // don't record a scan while the settings are being changed
+        if (!no || settingsOpen || !settings || !enabled) return; // don't record a scan while the settings are being changed
         const now = Date.now();
         // ignore the same code being re-read within 3 seconds
         if (no === last.current.no && now - last.current.at < 3000) return;
@@ -121,9 +131,13 @@ export default function Scanner() {
                 <div className="setting-text">
                     <strong>{summary}</strong>
                     <span className="muted">
-                        {isAdmin
-                            ? "Applies to every scanner, including all volunteers, until you change it."
-                            : "Set by the organizers. It changes here automatically."}
+                        {!enabled
+                            ? isAdmin
+                                ? "Nobody can scan until you turn the scanner back on."
+                                : "Scanning is paused by the organizers. It turns on here automatically."
+                            : isAdmin
+                              ? "Applies to every scanner, including all volunteers, until you change it."
+                              : "Set by the organizers. It changes here automatically."}
                     </span>
                 </div>
                 {isAdmin ? (
@@ -142,13 +156,25 @@ export default function Scanner() {
 
             {loadError && <Notice kind="error">{loadError}</Notice>}
 
-            <div className="camera">
-                <QrScanner
-                    onScan={onScan}
-                    constraints={{ facingMode: "environment" }}
-                    components={{ finder: false }}
-                />
-            </div>
+            {enabled ? (
+                <div className="camera">
+                    <QrScanner
+                        onScan={onScan}
+                        constraints={{ facingMode: "environment" }}
+                        components={{ finder: false }}
+                    />
+                </div>
+            ) : (
+                <div className="camera camera-off" role="status">
+                    <VideoOff size={28} aria-hidden="true" />
+                    <strong>Scanner is off</strong>
+                    <span>
+                        {isAdmin
+                            ? "Turn it on in Change to start scanning again."
+                            : "Wait for the organizers to turn it on."}
+                    </span>
+                </div>
+            )}
 
             <div
                 className={
@@ -197,7 +223,7 @@ export default function Scanner() {
                 className="manual"
                 onSubmit={(e) => {
                     e.preventDefault();
-                    if (manual.trim() && settings) submit(manual);
+                    if (manual.trim() && settings && enabled) submit(manual);
                     setManual("");
                 }}
             >
@@ -207,7 +233,7 @@ export default function Scanner() {
                     value={manual}
                     onChange={(e) => setManual(e.target.value)}
                 />
-                <button className="primary" disabled={!settings}>
+                <button className="primary" disabled={!settings || !enabled}>
                     <Check size={18} aria-hidden="true" />
                     Record
                 </button>
@@ -234,6 +260,15 @@ export default function Scanner() {
                         volunteers.
                     </p>
                     <div className="sheet-fields">
+                        <div className="field-group">
+                            <p className="group-label">Scanner</p>
+                            <Segmented
+                                label="Scanner on or off"
+                                value={enabled}
+                                onChange={(v) => change({ scan_enabled: v })}
+                                options={POWER}
+                            />
+                        </div>
                         <div className="field-group">
                             <p className="group-label">Day</p>
                             <Segmented

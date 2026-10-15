@@ -28,6 +28,7 @@ import Activate from "./pages/Activate.jsx";
 import ResetPassword from "./pages/ResetPassword.jsx";
 import Inbox from "./pages/Inbox.jsx";
 import VolunteerSignup from "./pages/VolunteerSignup.jsx";
+import UserMenu from "./lib/UserMenu.jsx";
 
 import { ThemeToggle } from "./lib/theme.jsx";
 import { usePendingCount } from "./lib/requests.js";
@@ -164,14 +165,11 @@ function Header() {
                             )}
                         </NavLink>
                     ))}
-                    <ThemeToggle variant="nav" />
-                    <button
-                        className="nav-out"
-                        onClick={() => supabase.auth.signOut()}
-                    >
-                        <LogOut size={18} aria-hidden="true" />
-                        Sign out
-                    </button>
+                    <UserMenu
+                        email={profile.email}
+                        role={profile.role}
+                        onSignOut={() => supabase.auth.signOut()}
+                    />
                 </nav>
             </div>
         </header>
