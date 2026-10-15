@@ -16,3 +16,4 @@ Password
 admin can sort participants by RMW or RQS
 
 
+in the dashboard, instead of Add a volunteer signup, admin can copy a volunteer inviation link and when the volunteer submitted the application, the admin needs to approve it the same as participants, volunteer approvals should be in the volunteers dashboard section, not in the nav bar. make it a button that shows a modal.

@@ -27,6 +27,7 @@ import Approvals from "./pages/Approvals.jsx";
 import Activate from "./pages/Activate.jsx";
 import ResetPassword from "./pages/ResetPassword.jsx";
 import Inbox from "./pages/Inbox.jsx";
+import VolunteerSignup from "./pages/VolunteerSignup.jsx";
 
 import { ThemeToggle } from "./lib/theme.jsx";
 import { usePendingCount } from "./lib/requests.js";
@@ -75,6 +76,7 @@ function Header() {
     const isAdmin = profile?.role === "admin";
     const pendingRequests = usePendingCount(isAdmin);
     const pendingApprovals = usePendingCount(isAdmin, "registrations");
+    const volunteerPending = usePendingCount(isAdmin, "volunteer_requests");
     const pending = pendingRequests + pendingApprovals;
 
     // close the menu after navigating
@@ -230,11 +232,17 @@ export default function App() {
                                 </Guard>
                             }
                         />
+
                         <Route path="/activate" element={<Activate />} />
                         <Route
                             path="/reset-password"
                             element={<ResetPassword />}
                         />
+                        <Route
+                            path="/volunteer-signup"
+                            element={<VolunteerSignup />}
+                        />
+
                         <Route
                             path="/inbox"
                             element={
