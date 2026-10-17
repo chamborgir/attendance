@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Check, Inbox as InboxIcon, Mail, X } from "lucide-react";
+import { Check, Inbox as InboxIcon, Mail, Trash2, X } from "lucide-react";
 import { supabase } from "../supabase";
 import { callApi } from "../lib/api.js";
 import { ConfirmDialog, Notice } from "../lib/ui.jsx";
@@ -18,12 +18,13 @@ export default function Inbox() {
     const [msg, setMsg] = useState(null);
     const [confirm, setConfirm] = useState(null);
     const [working, setWorking] = useState(false);
+    const [clearing, setClearing] = useState(null); // { kind: 'one', r } or { kind: 'history' }
 
     const load = useCallback(async () => {
         const { data, error } = await supabase
             .from("password_requests")
             .select(
-                "id, email, status, created_at, resolved_at, profiles(full_name, school, participant_no)",
+                "id, email, role, status, created_at, resolved_at, profiles(full_name, school, participant_no)",
             )
             .order("created_at", { ascending: false })
             .limit(200);
@@ -52,6 +53,39 @@ export default function Inbox() {
         .sort((a, b) => a.created_at.localeCompare(b.created_at));
     const history = requests.filter((r) => r.status !== "pending");
     const nameOf = (r) => r.profiles?.full_name || r.email;
+    const roleLabel = (r) =>
+        r.role === "admin" ? "Admin" : r.role === "staff" ? "Volunteer" : "";
+
+    // deletes only the request records, never the accounts. Waiting requests are never cleared here.
+    const clear = async () => {
+        setWorking(true);
+        setMsg(null);
+        const q = supabase.from("password_requests").delete();
+        const { data, error } =
+            clearing.kind === "one"
+                ? await q
+                      .eq("id", clearing.r.id)
+                      .neq("status", "pending")
+                      .select("id")
+                : await q.neq("status", "pending").select("id");
+        // without the delete permission the database removes nothing and reports no error
+        if (error || (!data?.length && history.length))
+            setMsg({
+                kind: "error",
+                text: "Could not clear. Run supabase/inbox_delete.sql in Supabase first.",
+            });
+        else
+            setMsg({
+                kind: "ok",
+                text:
+                    clearing.kind === "one"
+                        ? "Removed from the list."
+                        : "Earlier requests cleared.",
+            });
+        setWorking(false);
+        setClearing(null);
+        load();
+    };
 
     const approve = async () => {
         const r = confirm;
@@ -98,8 +132,9 @@ export default function Inbox() {
         <div className="page narrow-wide">
             <h1>Password requests</h1>
             <p className="muted">
-                Participants who tapped "Forgot password" appear here. Approving
-                makes Supabase email them a link to choose a new password.
+                Participants, volunteers and admins who tapped "Forgot password"
+                appear here. Approving emails them a link to choose a new
+                password.
             </p>
 
             {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
@@ -124,7 +159,15 @@ export default function Inbox() {
                                     .filter(Boolean)
                                     .join(", ")}
                             </span>
-                            <span className="muted">{r.email}</span>
+                            <span className="muted">
+                                {r.email}
+                                {roleLabel(r) && (
+                                    <span className="muted">
+                                        {" "}
+                                        ({roleLabel(r)})
+                                    </span>
+                                )}
+                            </span>
                             <span className="muted small-text">
                                 Asked {when(r.created_at)}
                             </span>
@@ -148,13 +191,29 @@ export default function Inbox() {
 
             {history.length > 0 && (
                 <>
-                    <h2>Earlier</h2>
+                    <div className="row-head">
+                        <h2>Earlier</h2>
+                        <button
+                            type="button"
+                            className="small"
+                            onClick={() => setClearing({ kind: "history" })}
+                        >
+                            <Trash2 size={16} aria-hidden="true" />
+                            Clear all earlier
+                        </button>
+                    </div>
                     <ul className="history">
                         {history.map((r) => (
                             <li key={r.id}>
                                 <span className="grow">
                                     {nameOf(r)}
                                     <small>{r.email}</small>
+                                    {roleLabel(r) && (
+                                        <span className="muted">
+                                            {" "}
+                                            ({roleLabel(r)})
+                                        </span>
+                                    )}
                                 </span>
                                 <span className="badge">
                                     {r.status === "approved" ? (
@@ -169,6 +228,16 @@ export default function Inbox() {
                                 <span className="muted when">
                                     {when(r.resolved_at || r.created_at)}
                                 </span>
+                                <button
+                                    type="button"
+                                    className="icon-btn"
+                                    aria-label={`Remove ${nameOf(r)} from the list`}
+                                    onClick={() =>
+                                        setClearing({ kind: "one", r })
+                                    }
+                                >
+                                    <Trash2 size={16} aria-hidden="true" />
+                                </button>
                             </li>
                         ))}
                     </ul>
@@ -186,11 +255,29 @@ export default function Inbox() {
             >
                 {confirm && (
                     <>
-                        Supabase will email {confirm.email} a link so{" "}
+                        We will email {confirm.email} a link so{" "}
                         {nameOf(confirm)} can choose a new password. Their
                         current password keeps working until they do.
                     </>
                 )}
+            </ConfirmDialog>
+
+            <ConfirmDialog
+                open={!!clearing}
+                title={
+                    clearing?.kind === "one"
+                        ? "Remove this request?"
+                        : "Clear all earlier requests?"
+                }
+                confirmLabel="Clear"
+                icon={Trash2}
+                busy={working}
+                onConfirm={clear}
+                onCancel={() => setClearing(null)}
+            >
+                {clearing?.kind === "one"
+                    ? "It is only removed from this list. The account and its password are not changed."
+                    : "Approved and rejected requests are removed from this list. Waiting requests, accounts and passwords are not changed."}
             </ConfirmDialog>
         </div>
     );
