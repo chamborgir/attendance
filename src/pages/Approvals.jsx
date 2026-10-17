@@ -241,13 +241,15 @@ function Review({ reg, onClose, onChanged }) {
                     <div>
                         <dt>Quizzer type</dt>
                         <dd>
-                            {reg.category
-                                ? `${reg.category} Quizzer`
-                                : "Not given"}
+                            {reg.category === "None"
+                                ? "None"
+                                : reg.category
+                                  ? `${reg.category} Quizzer`
+                                  : "Not given"}
                         </dd>
                     </div>
                     <div>
-                        <dt>Student or coach</dt>
+                        <dt>Participant</dt>
                         <dd>{reg.participant_type || "Not given"}</dd>
                     </div>
                     <div>

@@ -1,5 +1,4 @@
 import { useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
 import {
     ArrowLeft,
     ImagePlus,
@@ -9,7 +8,6 @@ import {
     QrCode,
     Send,
     X,
-    MailWarning,
 } from "lucide-react";
 import { supabase } from "../supabase";
 import { Notice } from "../lib/ui.jsx";
@@ -20,26 +18,25 @@ import RegistrationStatus from "./RegistrationStatus.jsx";
 
 const COPY = {
     register: {
-        title: "Regional Math Wizard (RMW) and Regional Quiz Show (RQS)",
-        lead: "Fill up the form with your details and attach your proof of payment. Once the organizers approve it, an activation email will be sent to you.",
+        title: "Register for the 25th Regional Math Wizard (RMW) and 39th Regional Quiz Show (RQS)",
+        lead: "Attach your proof of payment. Once the organizers approve it, we email you a link to activate your account.",
     },
     login: { title: "Welcome back", lead: "Sign in to see your QR code." },
     forgot: {
         title: "Forgot your password?",
-        lead: "Send a request to the organizers. Once they approve it, a temporary password is emailed to you.",
+        lead: "Send a request to the organizers. Once they approve it, a link to choose a new password is emailed to you.",
     },
 };
 
 export default function Auth() {
-    const { state } = useLocation();
-    const [mode, setMode] = useState(
-        () => state?.mode || (savedRegistration() ? "status" : "register"),
+    const [mode, setMode] = useState(() =>
+        savedRegistration() ? "status" : "register",
     );
     const [f, setF] = useState({
         name: "",
         school: "",
-        category: "",
         participantType: "",
+        category: "",
         email: "",
         password: "",
     });
@@ -90,6 +87,19 @@ export default function Auth() {
         setMsg(null);
 
         if (register) {
+            if (
+                !f.name.trim() ||
+                !f.school ||
+                !f.participantType ||
+                !f.category ||
+                !f.email.trim() ||
+                !f.password
+            ) {
+                return setMsg({
+                    kind: "error",
+                    text: "Please fill in every field.",
+                });
+            }
             if (!proof)
                 return setMsg({
                     kind: "error",
@@ -101,8 +111,8 @@ export default function Auth() {
                     {
                         name: f.name.trim(),
                         school: f.school,
-                        category: f.category,
                         participantType: f.participantType,
+                        category: f.category,
                         email: f.email,
                         password: f.password,
                         proof,
@@ -139,7 +149,7 @@ export default function Auth() {
             // same answer whether or not the email is registered, so nobody can probe for accounts
             return setMsg({
                 kind: "ok",
-                text: "Request sent. If that email is registered, the organizers will review it and email you a temporary password.",
+                text: "Request sent. If that email is registered, the organizers will review it and email you a link to choose a new password.",
             });
         }
 
@@ -152,7 +162,7 @@ export default function Auth() {
             setMsg({
                 kind: "error",
                 text: /not confirmed/i.test(error.message)
-                    ? "Your account is not active yet. It becomes active after the organizers approve your registration and you tap the activation link in your email."
+                    ? "Your account is not active yet. It becomes active after the organizers approve it and you tap the activation link in your email."
                     : error.message,
             });
         }
@@ -171,6 +181,20 @@ export default function Auth() {
             </div>
         );
     }
+
+    const emailField = (
+        <label>
+            Email
+            <input
+                required
+                type="email"
+                value={f.email}
+                onChange={set("email")}
+                autoComplete="email"
+                maxLength={254}
+            />
+        </label>
+    );
 
     const SubmitIcon = forgot ? Mail : register ? Send : LogIn;
     const label = busy
@@ -224,6 +248,21 @@ export default function Auth() {
                             </select>
                         </label>
                         <label>
+                            Participant
+                            <select
+                                required
+                                value={f.participantType}
+                                onChange={set("participantType")}
+                            >
+                                <option value="" disabled>
+                                    Select one
+                                </option>
+                                <option value="Coach">Coach</option>
+                                <option value="Quizzer">Quizzer</option>
+                                <option value="Student">Student</option>
+                            </select>
+                        </label>
+                        <label>
                             Quizzer type
                             <select
                                 required
@@ -233,37 +272,14 @@ export default function Auth() {
                                 <option value="" disabled>
                                     Select one
                                 </option>
-                                <option value="RMW">RMW Quizzer</option>
-                                <option value="RQS">RQS Quizzer</option>
-                            </select>
-                        </label>
-                        <label>
-                            Student or coach
-                            <select
-                                required
-                                value={f.participantType}
-                                onChange={set("participantType")}
-                            >
-                                <option value="" disabled>
-                                    Select one
-                                </option>
-                                <option value="Student">Student</option>
-                                <option value="Coach">Coach</option>
+                                <option value="RMW">RMW</option>
+                                <option value="RQS">RQS</option>
+                                <option value="None">None</option>
                             </select>
                         </label>
                     </>
                 )}
-                <label>
-                    Email
-                    <input
-                        required
-                        type="email"
-                        value={f.email}
-                        onChange={set("email")}
-                        autoComplete="email"
-                        maxLength={254}
-                    />
-                </label>
+                {!register && emailField}
 
                 {register && (
                     <div className="field-group">
@@ -326,26 +342,36 @@ export default function Auth() {
                     </div>
                 )}
 
-                {!forgot && (
+                {register && emailField}
+
+                {register && (
                     <label>
                         Password
                         <input
                             required
                             type="password"
-                            minLength={register ? 8 : 6}
+                            minLength={8}
                             maxLength={72}
                             value={f.password}
                             onChange={set("password")}
-                            autoComplete={
-                                register ? "new-password" : "current-password"
-                            }
+                            autoComplete="new-password"
                         />
-                        {register && (
-                            <span className="muted small-text">
-                                At least 8 characters. You will use it to sign
-                                in after your account is activated.
-                            </span>
-                        )}
+                        <span className="muted small-text">
+                            At least 8 characters. You will use it to sign in
+                            after your registration is approved.
+                        </span>
+                    </label>
+                )}
+                {mode === "login" && (
+                    <label>
+                        Password
+                        <input
+                            required
+                            type="password"
+                            value={f.password}
+                            onChange={set("password")}
+                            autoComplete="current-password"
+                        />
                     </label>
                 )}
                 {mode === "login" && (

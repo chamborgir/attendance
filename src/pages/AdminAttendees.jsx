@@ -115,20 +115,22 @@ export default function AdminAttendees({
                         <select
                             value={cat}
                             onChange={(e) => setCat(e.target.value)}
-                            aria-label="RMW or RQS"
+                            aria-label="Quizzer type"
                         >
-                            <option value="all">RMW and RQS</option>
+                            <option value="all">All quizzer types</option>
                             <option value="RMW">RMW only</option>
                             <option value="RQS">RQS only</option>
+                            <option value="None">None quizzer only</option>
                         </select>
                         <select
                             value={kind}
                             onChange={(e) => setKind(e.target.value)}
-                            aria-label="Student or coach"
+                            aria-label="Participant"
                         >
-                            <option value="all">Students and coaches</option>
-                            <option value="Student">Students only</option>
+                            <option value="all">All participants</option>
                             <option value="Coach">Coaches only</option>
+                            <option value="Quizzer">Quizzers only</option>
+                            <option value="Student">Students only</option>
                         </select>
                     </FilterBar>
                     <SortSelect
@@ -157,10 +159,10 @@ export default function AdminAttendees({
                                 School
                             </SortTh>
                             <SortTh id="category" sort={sort} toggle={toggle}>
-                                RMW/RQS
+                                Quizzer
                             </SortTh>
                             <SortTh id="type" sort={sort} toggle={toggle}>
-                                Student/Coach
+                                Participant
                             </SortTh>
                             <SortTh id="email" sort={sort} toggle={toggle}>
                                 Email

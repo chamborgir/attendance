@@ -14,13 +14,11 @@ async function register(req, res) {
     if (req.method !== "POST")
         return res.status(405).json({ ok: false, error: "method" });
     if (!url || !serviceKey)
-        return res
-            .status(500)
-            .json({
-                ok: false,
-                error: "server",
-                message: "Server is missing SUPABASE_SERVICE_ROLE_KEY",
-            });
+        return res.status(500).json({
+            ok: false,
+            error: "server",
+            message: "Server is missing SUPABASE_SERVICE_ROLE_KEY",
+        });
 
     const b = req.body || {};
     const id = String(b.id || "");
@@ -42,8 +40,8 @@ async function register(req, res) {
         !UUID.test(id) ||
         !name ||
         !school ||
-        !["RMW", "RQS"].includes(category) ||
-        !["Student", "Coach"].includes(type) ||
+        !["RMW", "RQS", "None"].includes(category) ||
+        !["Student", "Coach", "Quizzer"].includes(type) ||
         email.length > 254 ||
         !EMAIL.test(email) ||
         password.length < 8 ||
@@ -131,18 +129,16 @@ async function register(req, res) {
     }
 
     // 5. Save the application
-    const { error: insertError } = await admin
-        .from("registrations")
-        .insert({
-            id,
-            full_name: name,
-            school,
-            category,
-            participant_type: type,
-            email,
-            proof_path: proof,
-            user_id: userId,
-        });
+    const { error: insertError } = await admin.from("registrations").insert({
+        id,
+        full_name: name,
+        school,
+        category,
+        participant_type: type,
+        email,
+        proof_path: proof,
+        user_id: userId,
+    });
     if (insertError) {
         // a parallel copy of this same request may have won: that is fine
         const { data: now } = await admin
