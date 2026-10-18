@@ -274,6 +274,7 @@ export default function Auth() {
                                 </option>
                                 <option value="RMW">RMW</option>
                                 <option value="RQS">RQS</option>
+                                <option value="RMW & RQS">RMW & RQS</option>
                                 <option value="None">None</option>
                             </select>
                         </label>

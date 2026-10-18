@@ -120,6 +120,7 @@ export default function AdminAttendees({
                             <option value="all">All quizzer types</option>
                             <option value="RMW">RMW only</option>
                             <option value="RQS">RQS only</option>
+                            <option value="RMW & RQS">RMW & RQS only</option>
                             <option value="None">None quizzer only</option>
                         </select>
                         <select

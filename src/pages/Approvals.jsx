@@ -17,6 +17,7 @@ import { callApi } from "../lib/api.js";
 import { BUCKET } from "../lib/register.js";
 import { Modal, Notice, SearchInput, Segmented } from "../lib/ui.jsx";
 import { MoreButton, formatTime, usePaging } from "../lib/table.jsx";
+import { useCachedState } from "../lib/cache.js";
 
 const COLUMNS =
     "id, full_name, school, category, participant_type, email, proof_path, status, created_at, reviewed_at, email_sent_at, email_error, activated_at";
@@ -241,8 +242,9 @@ function Review({ reg, onClose, onChanged }) {
                     <div>
                         <dt>Quizzer type</dt>
                         <dd>
-                            {reg.category === "None"
-                                ? "None"
+                            {reg.category === "None" ||
+                            reg.category === "RMW & RQS"
+                                ? reg.category
                                 : reg.category
                                   ? `${reg.category} Quizzer`
                                   : "Not given"}
@@ -353,8 +355,9 @@ function Review({ reg, onClose, onChanged }) {
 }
 
 export default function Approvals() {
-    const [rows, setRows] = useState([]);
-    const [loaded, setLoaded] = useState(false);
+    // cached: the last list shows instantly, then refreshes in the background
+    const [rows, setRows] = useCachedState("approvals:rows", []);
+    const [loaded, setLoaded] = useState(rows.length > 0);
     const [filter, setFilter] = useState("pending");
     const [q, setQ] = useState("");
     const [openId, setOpenId] = useState(null);
@@ -368,11 +371,8 @@ export default function Approvals() {
                     .select(COLUMNS)
                     .order("created_at"),
             );
-            setRows((prev) => {
-                const map = new Map(prev.map((r) => [r.id, r]));
-                data.forEach((r) => map.set(r.id, { ...map.get(r.id), ...r }));
-                return [...map.values()];
-            });
+            // the fresh list replaces the cached one, so deleted registrations are dropped too
+            setRows(data);
             setError("");
         } catch (e) {
             setError(e.message || "Could not load registrations");

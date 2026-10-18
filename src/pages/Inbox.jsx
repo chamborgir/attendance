@@ -3,6 +3,7 @@ import { Check, Inbox as InboxIcon, Mail, Trash2, X } from "lucide-react";
 import { supabase } from "../supabase";
 import { callApi } from "../lib/api.js";
 import { ConfirmDialog, Notice } from "../lib/ui.jsx";
+import { useCachedState } from "../lib/cache.js";
 
 const when = (iso) =>
     new Date(iso).toLocaleString([], {
@@ -13,8 +14,9 @@ const when = (iso) =>
     });
 
 export default function Inbox() {
-    const [requests, setRequests] = useState([]);
-    const [loaded, setLoaded] = useState(false);
+    // cached: the last list shows instantly, then refreshes in the background
+    const [requests, setRequests] = useCachedState("inbox:requests", []);
+    const [loaded, setLoaded] = useState(requests.length > 0);
     const [msg, setMsg] = useState(null);
     const [confirm, setConfirm] = useState(null);
     const [working, setWorking] = useState(false);

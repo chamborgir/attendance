@@ -40,7 +40,7 @@ async function register(req, res) {
         !UUID.test(id) ||
         !name ||
         !school ||
-        !["RMW", "RQS", "None"].includes(category) ||
+        !["RMW", "RQS", "RMW & RQS", "None"].includes(category) ||
         !["Student", "Coach", "Quizzer"].includes(type) ||
         email.length > 254 ||
         !EMAIL.test(email) ||

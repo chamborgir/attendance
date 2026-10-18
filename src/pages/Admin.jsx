@@ -9,6 +9,7 @@ import {
 import { supabase } from "../supabase";
 import { DEFAULT_FILTERS } from "../lib/table.jsx";
 import { Notice } from "../lib/ui.jsx";
+import { useCachedState } from "../lib/cache.js";
 import AdminAttendees from "./AdminAttendees.jsx";
 import AdminLog from "./AdminLog.jsx";
 import AdminVolunteers from "./AdminVolunteers.jsx";
@@ -40,8 +41,9 @@ const upsert = (rows, row) =>
 
 export default function Admin() {
     const [tab, setTab] = useState("attendees");
-    const [accounts, setAccounts] = useState([]); // participants and volunteers
-    const [logs, setLogs] = useState([]);
+    // cached: the last data shows instantly, then refreshes in the background
+    const [accounts, setAccounts] = useCachedState("admin:accounts", []); // participants and volunteers
+    const [logs, setLogs] = useCachedState("admin:logs", []);
     const [filters, setFilters] = useState(DEFAULT_FILTERS);
     const [live, setLive] = useState(false);
     const [error, setError] = useState("");
@@ -63,12 +65,8 @@ export default function Admin() {
                 ),
             ]);
             setAccounts(acc);
-            // merge so a scan that arrived while loading is not lost
-            setLogs((prev) => {
-                const map = new Map(prev.map((l) => [l.id, l]));
-                lg.forEach((l) => map.set(l.id, l));
-                return [...map.values()];
-            });
+            // the fresh list replaces the cached one, so rows deleted since are dropped too
+            setLogs(lg);
             setError("");
         } catch (e) {
             setError(e.message || "Could not load data");

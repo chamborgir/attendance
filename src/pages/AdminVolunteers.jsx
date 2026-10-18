@@ -11,6 +11,7 @@ import {
 import { supabase } from "../supabase";
 import { SortSelect, SortTh, useSort } from "../lib/table.jsx";
 import { ConfirmDialog, Notice } from "../lib/ui.jsx";
+import { useCachedState } from "../lib/cache.js";
 
 async function callApi(endpoint, payload) {
     const {
@@ -85,8 +86,8 @@ export default function AdminVolunteers({ volunteers, onRemoved }) {
     const [link, setLink] = useState("");
     const [copied, setCopied] = useState(false);
     const [msg, setMsg] = useState(null); // { kind, text }
-    const [requests, setRequests] = useState([]);
-    const [invites, setInvites] = useState([]);
+    const [requests, setRequests] = useCachedState("volunteers:requests", []);
+    const [invites, setInvites] = useCachedState("volunteers:invites", []);
     const [working, setWorking] = useState(null);
     const [rejecting, setRejecting] = useState(null);
     const [showApprovals, setShowApprovals] = useState(false);
