@@ -601,3 +601,23 @@ dialog.dialog.dialog-wide .dialog-actions { margin-top: 1rem; }
   min-height: 240px; padding: 1.5rem; text-align: center; border: 1px dashed var(--line); border-radius: 12px;
   background: var(--soft); color: var(--gray); }
 .camera-off strong { color: var(--ink); }
+
+
+/* name that opens the participant modal */
+.link-btn { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
+.link-btn:hover, .link-btn:focus-visible { text-decoration-color: currentColor; }
+
+/* red warnings and red confirm buttons for reject / delete / clear */
+:root { --danger: #d92d20; --danger-soft: rgba(217, 45, 32, .12); }
+:root[data-theme="dark"] { --danger: #ff6b61; --danger-soft: rgba(255, 107, 97, .14); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --danger: #ff6b61; --danger-soft: rgba(255, 107, 97, .14); } }
+
+.warn-text, .danger-zone { color: var(--danger); font-weight: 500; }
+p.warn-text { margin: .75rem 0 0; padding: .6rem .75rem; border: 1px solid var(--danger); border-radius: 8px; background: var(--danger-soft); font-size: .9rem; }
+
+button.danger,
+dialog:has(.danger-zone) .dialog-actions > button:last-child {
+  background: var(--danger); border-color: var(--danger); color: #fff;
+}
+button.danger:hover:not(:disabled),
+dialog:has(.danger-zone) .dialog-actions > button:last-child:hover:not(:disabled) { filter: brightness(.92); }

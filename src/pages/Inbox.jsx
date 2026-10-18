@@ -20,6 +20,7 @@ export default function Inbox() {
     const [msg, setMsg] = useState(null);
     const [confirm, setConfirm] = useState(null);
     const [working, setWorking] = useState(false);
+    const [rejecting, setRejecting] = useState(null); // request waiting for reject confirmation
     const [clearing, setClearing] = useState(null); // { kind: 'one', r } or { kind: 'history' }
 
     const load = useCallback(async () => {
@@ -117,6 +118,7 @@ export default function Inbox() {
     };
 
     const reject = async (r) => {
+        setWorking(true);
         setMsg(null);
         try {
             await callApi("password-requests", { action: "reject", id: r.id });
@@ -127,6 +129,8 @@ export default function Inbox() {
         } catch (e) {
             setMsg({ kind: "error", text: e.message });
         }
+        setWorking(false);
+        setRejecting(null);
         load();
     };
 
@@ -182,7 +186,7 @@ export default function Inbox() {
                                 <Mail size={18} aria-hidden="true" />
                                 Approve and send
                             </button>
-                            <button onClick={() => reject(r)}>
+                            <button onClick={() => setRejecting(r)}>
                                 <X size={18} aria-hidden="true" />
                                 Reject
                             </button>
@@ -277,9 +281,27 @@ export default function Inbox() {
                 onConfirm={clear}
                 onCancel={() => setClearing(null)}
             >
-                {clearing?.kind === "one"
-                    ? "It is only removed from this list. The account and its password are not changed."
-                    : "Approved and rejected requests are removed from this list. Waiting requests, accounts and passwords are not changed."}
+                <span className="danger-zone">
+                    {clearing?.kind === "one"
+                        ? "It is only removed from this list. The account and its password are not changed."
+                        : "Approved and rejected requests are removed from this list. Waiting requests, accounts and passwords are not changed."}
+                </span>
+            </ConfirmDialog>
+
+            <ConfirmDialog
+                open={!!rejecting}
+                title="Reject this request?"
+                confirmLabel="Reject"
+                icon={X}
+                busy={working}
+                onConfirm={() => reject(rejecting)}
+                onCancel={() => setRejecting(null)}
+            >
+                {rejecting && (
+                    <span className="danger-zone">
+                        {`${nameOf(rejecting)} will not get a reset email. Their current password is not changed.`}
+                    </span>
+                )}
             </ConfirmDialog>
         </div>
     );

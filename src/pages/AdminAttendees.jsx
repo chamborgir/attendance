@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { FileSpreadsheet, LoaderCircle } from "lucide-react";
+import { FileSpreadsheet, LoaderCircle, Trash2 } from "lucide-react";
 import {
     ChevCell,
     DEFAULT_FILTERS,
@@ -13,7 +13,8 @@ import {
     usePaging,
     useSort,
 } from "../lib/table.jsx";
-import { FilterPanel, Notice, SearchInput } from "../lib/ui.jsx";
+import { FilterPanel, Modal, Notice, SearchInput } from "../lib/ui.jsx";
+import { callApi } from "../lib/api.js";
 
 const GETTERS = {
     no: (p) => p.participant_no,
@@ -52,11 +53,16 @@ export default function AdminAttendees({
     filters,
     setFilters,
     onTogglePaid,
+    onDeleted,
 }) {
     const [q, setQ] = useState("");
     const [show, setShow] = useState("all"); // all | recorded | missing
     const [cat, setCat] = useState("all"); // all | RMW | RQS
     const [kind, setKind] = useState("all"); // all | Student | Coach
+    const [openId, setOpenId] = useState(null); // participant shown in the details modal
+    const [confirmDelete, setConfirmDelete] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const [deleteError, setDeleteError] = useState("");
     const [exporting, setExporting] = useState(false);
     const [exportError, setExportError] = useState("");
     const { sort, setSort, toggle, sortRows } = useSort("no");
@@ -143,6 +149,26 @@ export default function AdminAttendees({
             );
         } finally {
             setExporting(false);
+        }
+    };
+
+    const open = people.find((p) => p.id === openId);
+    const closeModal = () => {
+        setOpenId(null);
+        setConfirmDelete(false);
+        setDeleteError("");
+    };
+    const remove = async () => {
+        setDeleting(true);
+        setDeleteError("");
+        try {
+            await callApi("participants", { action: "delete", id: open.id });
+            onDeleted?.(open.id);
+            closeModal();
+        } catch (e) {
+            setDeleteError(e.message || "Could not delete this participant.");
+        } finally {
+            setDeleting(false);
         }
     };
 
@@ -260,7 +286,16 @@ export default function AdminAttendees({
                                     <b>{p.participant_no}</b>
                                 </td>
                                 <td data-label="Name" className="pri pri-name">
-                                    {p.full_name}
+                                    <button
+                                        type="button"
+                                        className="link-btn"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            setOpenId(p.id);
+                                        }}
+                                    >
+                                        {p.full_name}
+                                    </button>
                                 </td>
                                 <td data-label="School" className="more first">
                                     {p.school}
@@ -302,6 +337,99 @@ export default function AdminAttendees({
                 </table>
             </div>
             <MoreButton remaining={remaining} onClick={more} />
+
+            {open && (
+                <Modal
+                    open
+                    onClose={closeModal}
+                    title={open.full_name}
+                    busy={deleting}
+                    actions={
+                        <>
+                            {confirmDelete ? (
+                                <button
+                                    type="button"
+                                    className="danger"
+                                    onClick={remove}
+                                    disabled={deleting}
+                                >
+                                    {deleting ? (
+                                        <LoaderCircle
+                                            size={18}
+                                            className="spin"
+                                            aria-hidden="true"
+                                        />
+                                    ) : (
+                                        <Trash2 size={18} aria-hidden="true" />
+                                    )}
+                                    Yes, delete
+                                </button>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={() => setConfirmDelete(true)}
+                                >
+                                    <Trash2 size={18} aria-hidden="true" />
+                                    Delete
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                className="primary"
+                                onClick={closeModal}
+                                disabled={deleting}
+                            >
+                                Done
+                            </button>
+                        </>
+                    }
+                >
+                    <dl className="kv">
+                        <div>
+                            <dt>Number</dt>
+                            <dd>{open.participant_no}</dd>
+                        </div>
+                        <div>
+                            <dt>School</dt>
+                            <dd>{open.school}</dd>
+                        </div>
+                        <div>
+                            <dt>Quizzer type</dt>
+                            <dd>{open.category || "Not given"}</dd>
+                        </div>
+                        <div>
+                            <dt>Participant</dt>
+                            <dd>{open.participant_type || "Not given"}</dd>
+                        </div>
+                        <div>
+                            <dt>Email</dt>
+                            <dd>{open.email}</dd>
+                        </div>
+                        <div>
+                            <dt>Paid</dt>
+                            <dd>{open.is_paid ? "Yes" : "No"}</dd>
+                        </div>
+                        <div>
+                            <dt>Scans</dt>
+                            <dd>
+                                {
+                                    logs.filter(
+                                        (l) => l.participant_id === open.id,
+                                    ).length
+                                }
+                            </dd>
+                        </div>
+                    </dl>
+                    {confirmDelete && !deleteError && (
+                        <p className="warn-text">
+                            This permanently deletes the account and all of this
+                            person's scans. They can register again later. It
+                            cannot be undone.
+                        </p>
+                    )}
+                    {deleteError && <Notice kind="error">{deleteError}</Notice>}
+                </Modal>
+            )}
         </section>
     );
 }

@@ -193,6 +193,12 @@ export default function Admin() {
                     filters={filters}
                     setFilters={setFilters}
                     onTogglePaid={togglePaid}
+                    onDeleted={(id) => {
+                        setAccounts((prev) => prev.filter((x) => x.id !== id));
+                        setLogs((prev) =>
+                            prev.filter((l) => l.participant_id !== id),
+                        );
+                    }}
                 />
             )}
             {tab === "log" && (

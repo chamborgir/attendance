@@ -505,8 +505,11 @@ export default function AdminVolunteers({ volunteers, onRemoved }) {
                 onCancel={() => setRejecting(null)}
                 onConfirm={() => decide(rejecting, "reject")}
             >
-                {rejecting &&
-                    `${rejecting.full_name} (${rejecting.email}) will not get an account. Their sign up is removed.`}
+                {rejecting && (
+                    <span className="danger-zone">
+                        {`${rejecting.full_name} (${rejecting.email}) will not get an account. Their sign up is removed.`}
+                    </span>
+                )}
             </ConfirmDialog>
 
             <ConfirmDialog
@@ -518,8 +521,11 @@ export default function AdminVolunteers({ volunteers, onRemoved }) {
                 onCancel={() => setTarget(null)}
                 onConfirm={confirmRemove}
             >
-                {target &&
-                    `${target.full_name}'s account will be deleted and they will no longer be able to scan.`}
+                {target && (
+                    <span className="danger-zone">
+                        {`${target.full_name}'s account will be deleted and they will no longer be able to scan.`}
+                    </span>
+                )}
             </ConfirmDialog>
         </section>
     );

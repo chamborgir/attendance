@@ -151,6 +151,7 @@ function Review({ reg, onClose, onChanged }) {
                 {confirmReject ? (
                     <button
                         type="button"
+                        className="danger"
                         onClick={() => run("reject")}
                         disabled={!!busy}
                     >
@@ -344,7 +345,7 @@ function Review({ reg, onClose, onChanged }) {
                 )}
                 {error && <Notice kind="error">{error}</Notice>}
                 {confirmReject && !error && (
-                    <p className="muted small-text">
+                    <p className="warn-text">
                         The person will see that it was not approved and can
                         register again.
                     </p>
