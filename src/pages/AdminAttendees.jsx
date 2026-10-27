@@ -1,5 +1,12 @@
-import { useMemo, useState } from "react";
-import { FileSpreadsheet, LoaderCircle, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import {
+    BadgeCheck,
+    CircleDashed,
+    FileSpreadsheet,
+    ImageOff,
+    LoaderCircle,
+    Trash2,
+} from "lucide-react";
 import {
     ChevCell,
     DEFAULT_FILTERS,
@@ -7,7 +14,6 @@ import {
     MoreButton,
     SortSelect,
     SortTh,
-    downloadXlsx,
     logMatches,
     useExpandable,
     usePaging,
@@ -15,6 +21,9 @@ import {
 } from "../lib/table.jsx";
 import { FilterPanel, Modal, Notice, SearchInput } from "../lib/ui.jsx";
 import { callApi } from "../lib/api.js";
+import { supabase } from "../supabase";
+import { BUCKET } from "../lib/register.js";
+import { exportParticipantsXlsx } from "../lib/exportParticipants.js";
 
 const GETTERS = {
     no: (p) => p.participant_no,
@@ -26,16 +35,42 @@ const GETTERS = {
     paid: (p) => Number(p.is_paid),
 };
 
-const SHEET_COLUMNS = [
-    { header: "Participant no.", width: 16 },
-    { header: "Name", width: 28 },
-    { header: "School", width: 36 },
-    { header: "Quizzer type", width: 14 },
-    { header: "Participant", width: 14 },
-    { header: "Email", width: 32 },
-    { header: "Paid", width: 8 },
-    { header: "Matching scans", width: 16 },
-];
+// one proof picture, loaded from a short-lived link
+function Proof({ title, url, state }) {
+    return (
+        <div className="proof-block">
+            <b>{title}</b>
+            <div className="proof">
+                {state === "loading" && (
+                    <span className="muted">
+                        <LoaderCircle
+                            size={20}
+                            className="spin"
+                            aria-hidden="true"
+                        />{" "}
+                        Loading
+                    </span>
+                )}
+                {state === "none" && (
+                    <span className="muted">
+                        <ImageOff size={20} aria-hidden="true" /> Nothing sent
+                    </span>
+                )}
+                {state === "error" && (
+                    <span className="muted">
+                        <ImageOff size={20} aria-hidden="true" /> Could not be
+                        loaded
+                    </span>
+                )}
+                {state === "ready" && (
+                    <a href={url} target="_blank" rel="noreferrer">
+                        <img src={url} alt={title} />
+                    </a>
+                )}
+            </div>
+        </div>
+    );
+}
 
 const COLUMNS = [
     { id: "no", label: "number" },
@@ -63,7 +98,12 @@ export default function AdminAttendees({
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [deleteError, setDeleteError] = useState("");
-    const [exporting, setExporting] = useState(false);
+    const [exporting, setExporting] = useState("");
+    const [details, setDetails] = useState(null); // registration of the open participant
+    const [proofs, setProofs] = useState({
+        reg: { state: "loading" },
+        merch: { state: "loading" },
+    });
     const [exportError, setExportError] = useState("");
     const { sort, setSort, toggle, sortRows } = useSort("no");
     const { rowProps } = useExpandable();
@@ -78,16 +118,6 @@ export default function AdminAttendees({
             ),
         [logs, filters],
     );
-
-    // how many scans each person has under the current day / session / time in-out filters
-    const scanCounts = useMemo(() => {
-        const m = new Map();
-        logs.forEach((l) => {
-            if (logMatches(l, filters))
-                m.set(l.participant_id, (m.get(l.participant_id) || 0) + 1);
-        });
-        return m;
-    }, [logs, filters]);
 
     const rows = useMemo(() => {
         const s = q.trim().toLowerCase();
@@ -122,36 +152,6 @@ export default function AdminAttendees({
         setKind("all");
     };
 
-    // exports exactly what the current search, filters and sorting show (not only the first 100)
-    const exportExcel = async () => {
-        setExporting(true);
-        setExportError("");
-        try {
-            const today = new Date().toISOString().slice(0, 10);
-            await downloadXlsx(
-                `attendees-${today}.xlsx`,
-                "Attendees",
-                SHEET_COLUMNS,
-                rows.map((p) => [
-                    p.participant_no ?? "",
-                    p.full_name ?? "",
-                    p.school ?? "",
-                    p.category ?? "",
-                    p.participant_type ?? "",
-                    p.email ?? "",
-                    p.is_paid ? "Yes" : "No",
-                    scanCounts.get(p.id) || 0,
-                ]),
-            );
-        } catch (err) {
-            setExportError(
-                err?.message || "The Excel file could not be created.",
-            );
-        } finally {
-            setExporting(false);
-        }
-    };
-
     const open = people.find((p) => p.id === openId);
     const closeModal = () => {
         setOpenId(null);
@@ -171,6 +171,61 @@ export default function AdminAttendees({
             setDeleting(false);
         }
     };
+
+    // exports the people the current search and filters show, with every detail and the proof pictures,
+    // and the attendance records (matching the day / session / time in-out filters) on a second sheet
+    const exportExcel = async () => {
+        setExporting("Starting");
+        setExportError("");
+        try {
+            await exportParticipantsXlsx({
+                people: rows,
+                logs: logs.filter((l) => logMatches(l, filters)),
+                byId: new Map(people.map((x) => [x.id, x])),
+                onProgress: setExporting,
+            });
+        } catch (err) {
+            setExportError(
+                err?.message || "The Excel file could not be created.",
+            );
+        } finally {
+            setExporting("");
+        }
+    };
+
+    // when a participant is opened, load their registration and the two proof pictures
+    useEffect(() => {
+        if (!openId) return undefined;
+        let cancelled = false;
+        setDetails(null);
+        setProofs({ reg: { state: "loading" }, merch: { state: "loading" } });
+        (async () => {
+            const { data: reg } = await supabase
+                .from("registrations")
+                .select("proof_path, merch_size, merch_proof_path, created_at")
+                .eq("user_id", openId)
+                .maybeSingle();
+            if (cancelled) return;
+            setDetails(reg || {});
+            const sign = async (path) => {
+                if (!path) return { state: "none" };
+                const { data, error } = await supabase.storage
+                    .from(BUCKET)
+                    .createSignedUrl(path, 600);
+                return error || !data?.signedUrl
+                    ? { state: "error" }
+                    : { state: "ready", url: data.signedUrl };
+            };
+            const [a, b] = await Promise.all([
+                sign(reg?.proof_path),
+                sign(reg?.merch_proof_path),
+            ]);
+            if (!cancelled) setProofs({ reg: a, merch: b });
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, [openId]);
 
     return (
         <section>
@@ -230,7 +285,7 @@ export default function AdminAttendees({
                 <button
                     className="small"
                     onClick={exportExcel}
-                    disabled={exporting}
+                    disabled={!!exporting}
                 >
                     {exporting ? (
                         <LoaderCircle
@@ -241,7 +296,7 @@ export default function AdminAttendees({
                     ) : (
                         <FileSpreadsheet size={16} aria-hidden="true" />
                     )}
-                    Export Excel
+                    {exporting ? `${exporting}…` : "Export Excel"}
                 </button>
             </div>
 
@@ -314,14 +369,28 @@ export default function AdminAttendees({
                                     className="tick pri pri-paid"
                                     onClick={(e) => e.stopPropagation()}
                                 >
-                                    <input
-                                        type="checkbox"
-                                        checked={p.is_paid}
-                                        onChange={(e) =>
-                                            onTogglePaid(p.id, e.target.checked)
+                                    <button
+                                        type="button"
+                                        className={
+                                            "small paid-btn" +
+                                            (p.is_paid ? " on" : "")
                                         }
-                                        aria-label={`Paid: ${p.full_name}`}
-                                    />
+                                        onClick={() => setOpenId(p.id)}
+                                        aria-label={`Details and payment: ${p.full_name}`}
+                                    >
+                                        {p.is_paid ? (
+                                            <BadgeCheck
+                                                size={16}
+                                                aria-hidden="true"
+                                            />
+                                        ) : (
+                                            <CircleDashed
+                                                size={16}
+                                                aria-hidden="true"
+                                            />
+                                        )}
+                                        {p.is_paid ? "Paid" : "Unpaid"}
+                                    </button>
                                 </td>
                                 <ChevCell />
                             </tr>
@@ -342,7 +411,21 @@ export default function AdminAttendees({
                 <Modal
                     open
                     onClose={closeModal}
-                    title={open.full_name}
+                    title={
+                        <span className="modal-title">
+                            <span>{open.full_name}</span>
+                            <label className="paid-inline">
+                                <input
+                                    type="checkbox"
+                                    checked={open.is_paid}
+                                    onChange={(e) =>
+                                        onTogglePaid(open.id, e.target.checked)
+                                    }
+                                />
+                                Paid
+                            </label>
+                        </span>
+                    }
                     busy={deleting}
                     actions={
                         <>
@@ -384,6 +467,7 @@ export default function AdminAttendees({
                         </>
                     }
                 >
+                    <div className="wide-modal" />
                     <dl className="kv">
                         <div>
                             <dt>Number</dt>
@@ -406,8 +490,12 @@ export default function AdminAttendees({
                             <dd>{open.email}</dd>
                         </div>
                         <div>
-                            <dt>Paid</dt>
-                            <dd>{open.is_paid ? "Yes" : "No"}</dd>
+                            <dt>Shirt size</dt>
+                            <dd>
+                                {details === null
+                                    ? "Loading…"
+                                    : details.merch_size || "No shirt ordered"}
+                            </dd>
                         </div>
                         <div>
                             <dt>Scans</dt>
@@ -420,8 +508,21 @@ export default function AdminAttendees({
                             </dd>
                         </div>
                     </dl>
+
+                    <div className="proofs-grid">
+                        <Proof
+                            title="Proof of payment: registration"
+                            url={proofs.reg.url}
+                            state={proofs.reg.state}
+                        />
+                        <Proof
+                            title="Proof of payment: shirt"
+                            url={proofs.merch.url}
+                            state={proofs.merch.state}
+                        />
+                    </div>
                     {confirmDelete && !deleteError && (
-                        <p className="warn-text">
+                        <p className="danger-text">
                             This permanently deletes the account and all of this
                             person's scans. They can register again later. It
                             cannot be undone.

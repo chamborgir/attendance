@@ -34,6 +34,7 @@ export default function Scanner() {
     // the day, session and time in / out are shared: only an admin changes them, everyone's scanner follows
     const [settings, setSettings] = useState(null); // { event_day, session, action, scan_enabled }
     const [loadError, setLoadError] = useState("");
+    const [cameraError, setCameraError] = useState("");
     const [saveError, setSaveError] = useState("");
     const [manual, setManual] = useState("");
     const [result, setResult] = useState(null);
@@ -109,17 +110,52 @@ export default function Scanner() {
 
     const submit = async (no) => {
         // only the number is sent: the server adds the day, session and time in / out itself
-        const { data, error } = await supabase.rpc("record_scan", { p_no: no });
-        setResult(error ? { ok: false, error: error.message } : data);
+        let out;
+        try {
+            const { data, error } = await supabase.rpc("record_scan", {
+                p_no: no,
+            });
+            out = error
+                ? {
+                      ok: false,
+                      error: error.message || "Could not record this scan",
+                  }
+                : data;
+        } catch (e) {
+            out = {
+                ok: false,
+                error: "No connection. This scan was not recorded, please scan again.",
+            };
+        }
+        setResult({ ...out, stamp: Date.now() }); // a new stamp replays the green flash on every scan
+        if (out?.ok) {
+            try {
+                navigator.vibrate?.(80);
+            } catch {
+                /* not supported */
+            }
+        }
     };
 
     const onScan = (codes) => {
         const no = codes?.[0]?.rawValue;
-        if (!no || settingsOpen || !settings || !enabled) return; // don't record a scan while the settings are being changed
+        if (!no || settingsOpen || !enabled) return; // don't record a scan while the settings are being changed
+        if (!settings) {
+            // say so, instead of silently ignoring the scan
+            setResult({
+                ok: false,
+                error: "Scan settings are not loaded yet. Check the connection, then scan again.",
+                stamp: Date.now(),
+            });
+            loadSettings();
+            return;
+        }
         const now = Date.now();
-        // ignore the same code being re-read within 3 seconds
-        if (no === last.current.no && now - last.current.at < 3000) return;
-        last.current = { no, at: now };
+        // ignore the same code being re-read within 3 seconds, but only under the same day, session and time in / out:
+        // after the admin switches to "time out", the same person can be scanned straight away
+        const key = `${no}|${settings.event_day}|${settings.session}|${settings.action}`;
+        if (key === last.current.no && now - last.current.at < 3000) return;
+        last.current = { no: key, at: now };
         submit(no);
     };
 
@@ -155,11 +191,22 @@ export default function Scanner() {
             </div>
 
             {loadError && <Notice kind="error">{loadError}</Notice>}
+            {cameraError && (
+                <Notice kind="error">
+                    Camera problem: {cameraError} Allow camera access for this
+                    site, or use the number box below.
+                </Notice>
+            )}
 
             {enabled ? (
                 <div className="camera">
                     <QrScanner
                         onScan={onScan}
+                        onError={(e) =>
+                            setCameraError(
+                                e?.message || "The camera could not start.",
+                            )
+                        }
                         constraints={{ facingMode: "environment" }}
                         components={{ finder: false }}
                     />
@@ -177,6 +224,7 @@ export default function Scanner() {
             )}
 
             <div
+                key={result?.stamp}
                 className={
                     "result " + (result ? (result.ok ? "ok" : "bad") : "")
                 }
@@ -212,6 +260,9 @@ export default function Scanner() {
                             {result.name && (
                                 <span>
                                     {result.no} {result.name}
+                                    {result.at && typeof result.at === "string"
+                                        ? `, first recorded ${new Date(result.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })}`
+                                        : ""}
                                 </span>
                             )}
                         </>

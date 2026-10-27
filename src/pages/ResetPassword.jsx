@@ -49,8 +49,8 @@ export default function ResetPassword() {
             {bad ? (
                 <div className="card">
                     <Notice kind="error">
-                        This link is not valid any more. It may have expired or
-                        already been used. Request a new one.
+                        This link is not valid any more. It may have expired,
+                        already been used, or logged in. Request a new one.
                     </Notice>
                     <button
                         onClick={() =>

@@ -1,8 +1,9 @@
 import { supabase } from "../supabase";
 
 const SAVED = "registration"; // { id, email } of the last submitted application
-const DRAFT = "registration-draft"; // { email, id } so a retry reuses the same id
+const DRAFT = "registration-draft"; // { email, id, merchId } so a retry reuses the same ids
 export const BUCKET = "payment-proofs";
+export const MERCH_SIZES = ["XS", "S", "M", "L", "XL", "2XL", "3XL"];
 
 const read = (key) => {
     try {
@@ -64,35 +65,51 @@ export async function getRegistrationStatus(id) {
     return data?.status || "none";
 }
 
-// proof: { blob, ext } from compressImage. onStep('upload' | 'save') drives the progress text.
-export async function submitRegistration(
-    { name, school, category, participantType, email, password, proof },
-    onStep = () => {},
-) {
-    const cleanEmail = email.trim().toLowerCase();
-    const draft = read(DRAFT);
-    const id =
-        draft?.email === cleanEmail && draft?.id
-            ? draft.id
-            : crypto.randomUUID();
-    write(DRAFT, { email: cleanEmail, id });
-    const path = `${id}.${proof.ext}`;
-
-    onStep("upload");
+// uploads one receipt image; an "already exists" answer means an earlier attempt got through
+export async function uploadReceipt(path, blob) {
     await retry(async () => {
         const { error } = await supabase.storage
             .from(BUCKET)
-            .upload(path, proof.blob, {
-                contentType: proof.blob.type,
+            .upload(path, blob, {
+                contentType: blob.type,
                 upsert: false,
                 cacheControl: "3600",
             });
-        // "already exists" means an earlier attempt got through, which is what we want
         if (error && !/already exists|duplicate/i.test(error.message || "")) {
             if (isClientError(error)) error.fatal = true;
             throw error;
         }
     });
+}
+
+// proof: { blob, ext } from compressImage. merchSize + merchProof (same shape) are optional and go together.
+// onStep('upload' | 'save') drives the progress text.
+export async function submitRegistration(
+    {
+        name,
+        school,
+        category,
+        participantType,
+        email,
+        password,
+        proof,
+        merchSize,
+        merchProof,
+    },
+    onStep = () => {},
+) {
+    const cleanEmail = email.trim().toLowerCase();
+    const draft = read(DRAFT);
+    const same = draft?.email === cleanEmail && draft?.id;
+    const id = same ? draft.id : crypto.randomUUID();
+    const merchId = same && draft.merchId ? draft.merchId : crypto.randomUUID();
+    write(DRAFT, { email: cleanEmail, id, merchId });
+    const path = `${id}.${proof.ext}`;
+    const merchPath = merchProof ? `${merchId}.${merchProof.ext}` : null;
+
+    onStep("upload");
+    await uploadReceipt(path, proof.blob);
+    if (merchPath) await uploadReceipt(merchPath, merchProof.blob);
 
     // our server function creates the (inactive) account and saves the application
     onStep("save");
@@ -127,6 +144,32 @@ export async function submitRegistration(
             err.fatal = true;
         throw err;
     });
+
+    // the shirt: saved right after the registration. Tapping the button again repeats only what is missing.
+    if (merchSize && merchPath) {
+        await retry(async () => {
+            let res;
+            try {
+                res = await fetch("/api/merch", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        id,
+                        size: merchSize,
+                        proof: merchPath,
+                    }),
+                });
+            } catch {
+                throw new Error("No connection");
+            }
+            const json = await res.json().catch(() => null);
+            if (res.ok && json?.ok) return json;
+            const err = new Error("Your shirt order could not be saved.");
+            if (res.status < 500 && res.status !== 408 && res.status !== 429)
+                err.fatal = true;
+            throw err;
+        });
+    }
 
     write(SAVED, { id, email: cleanEmail });
     return { id, status: result.status };

@@ -77,7 +77,10 @@ export default async function handler(req, res) {
     const token = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
     const { data: caller, error: authError } = await admin.auth.getUser(token);
     if (authError || !caller?.user)
-        return res.status(401).json({ error: "Not signed in" });
+        return res.status(401).json({
+            error: "Not signed in",
+            detail: authError?.message || "no sign-in token was sent",
+        });
     const { data: me } = await admin
         .from("profiles")
         .select("role")
@@ -189,6 +192,7 @@ export default async function handler(req, res) {
             school: reg.school,
             category: reg.category,
             participant_type: reg.participant_type,
+            merch_size: reg.merch_size ?? null,
             email: reg.email,
             role: "participant",
             is_paid: true,
@@ -210,23 +214,19 @@ export default async function handler(req, res) {
                       .from("profiles")
                       .update({ ...fields, participant_no: number })
                       .eq("id", userId)
-                : await admin
-                      .from("profiles")
-                      .insert({
-                          id: userId,
-                          ...fields,
-                          participant_no: number,
-                      });
+                : await admin.from("profiles").insert({
+                      id: userId,
+                      ...fields,
+                      participant_no: number,
+                  });
             problem = error;
             if (!error || error.code !== "23505") break;
         }
         if (problem) {
             await undo();
-            return res
-                .status(500)
-                .json({
-                    error: `Could not create the participant: ${problem.message}`,
-                });
+            return res.status(500).json({
+                error: `Could not create the participant: ${problem.message}`,
+            });
         }
     }
 

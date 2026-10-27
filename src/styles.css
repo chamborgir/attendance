@@ -621,3 +621,113 @@ dialog:has(.danger-zone) .dialog-actions > button:last-child {
 }
 button.danger:hover:not(:disabled),
 dialog:has(.danger-zone) .dialog-actions > button:last-child:hover:not(:disabled) { filter: brightness(.92); }
+
+/* scan result: clear green when recorded, red when not */
+:root { --scan-ok: #16a34a; --scan-ok-soft: rgba(22, 163, 74, .14); }
+:root[data-theme="dark"] { --scan-ok: #4ade80; --scan-ok-soft: rgba(74, 222, 128, .14); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --scan-ok: #4ade80; --scan-ok-soft: rgba(74, 222, 128, .14); } }
+
+.result.ok { background: var(--scan-ok-soft); border-color: var(--scan-ok); color: var(--scan-ok); animation: scan-flash .9s ease-out; }
+.result.ok strong { color: var(--scan-ok); }
+.result.ok svg { color: var(--scan-ok); }
+.result.bad { border-color: var(--danger, #d92d20); }
+@keyframes scan-flash { 0% { box-shadow: 0 0 0 0 var(--scan-ok); } 100% { box-shadow: 0 0 0 18px transparent; } }
+@media (prefers-reduced-motion: reduce) { .result.ok { animation: none; } }
+
+
+/* shirt picker in the registration form */
+.merch-btn { display: flex; align-items: center; gap: .6rem; width: 100%; text-align: left; }
+.merch-btn .muted { margin-left: auto; }
+.size-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: .5rem; margin-bottom: 1rem; }
+.size-btn { justify-content: center; padding: .75rem .5rem; font-weight: 600; }
+.size-btn.on { border-color: currentColor; background: var(--scan-ok-soft, rgba(22, 163, 74, .14)); }
+
+/* admin: paid button, proofs in the participant modal */
+.paid-btn.on { border-color: var(--scan-ok, #16a34a); color: var(--scan-ok, #16a34a); }
+.paid-row { display: flex; align-items: center; gap: .6rem; margin: 1rem 0; font-weight: 500; }
+.proof-block { margin-top: 1rem; }
+.proof-block .proof img { max-width: 100%; max-height: 320px; object-fit: contain; border-radius: 8px; }
+
+/* participant profile tab */
+.profile-tab h2 { display: flex; align-items: center; gap: .4rem; }
+.profile-tab .note { display: block; width: 100%; margin-top: .75rem; }
+
+/* Orange for warnings and errors, red only for deletion.
+   Add this at the END of your main CSS (after styles-danger.css and styles-scan.css). */
+:root { --warn: #c2410c; --warn-soft: rgba(194, 65, 12, .10); --on-warn: #fff; }
+:root[data-theme="dark"] { --warn: #fb923c; --warn-soft: rgba(251, 146, 60, .14); --on-warn: #1a1a1a; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --warn: #fb923c; --warn-soft: rgba(251, 146, 60, .14); --on-warn: #1a1a1a; } }
+
+/* errors */
+.notice.error { color: var(--warn); border-color: var(--warn); background: var(--warn-soft); }
+.notice.error svg { color: var(--warn); }
+.result.bad { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); }
+.result.bad strong, .result.bad svg { color: var(--warn); }
+
+/* warnings (rejecting or declining) */
+.warn-text, .warn-zone { color: var(--warn); font-weight: 500; }
+p.warn-text { margin: .75rem 0 0; padding: .6rem .75rem; border: 1px solid var(--warn); border-radius: 8px; background: var(--warn-soft); font-size: .9rem; }
+button.warn,
+dialog:has(.warn-zone) .dialog-actions > button:last-child { background: var(--warn); border-color: var(--warn); color: var(--on-warn); }
+
+/* deletion stays red */
+.danger-text, .danger-zone { color: var(--danger, #d92d20); font-weight: 500; }
+p.danger-text { margin: .75rem 0 0; padding: .6rem .75rem; border: 1px solid var(--danger, #d92d20); border-radius: 8px; background: var(--danger-soft, rgba(217,45,32,.12)); font-size: .9rem; }
+/* the generic rule from styles-danger.css must not turn the orange dialogs red */
+dialog:has(.warn-zone):not(:has(.danger-zone)) .dialog-actions > button:last-child { background: var(--warn); border-color: var(--warn); color: var(--on-warn); }
+
+/* participant details modal: wider, name with the paid tick on its right, receipts side by side */
+dialog:has(.wide-modal) { width: min(960px, 96vw); max-width: none; }
+.modal-title { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; }
+.paid-inline { display: inline-flex; align-items: center; gap: .4rem; font-size: .95rem; font-weight: 500; white-space: nowrap; }
+.proofs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; align-items: start; }
+.proofs-grid .proof-block { margin-top: 0; }
+@media (max-width: 640px) { .proofs-grid { grid-template-columns: 1fr; } }
+
+/* shirt picker in the registration form */
+.merch-btn { display: flex; align-items: center; gap: .6rem; width: 100%; text-align: left; }
+.merch-btn .muted { margin-left: auto; }
+.size-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: .5rem; margin-bottom: 1rem; }
+.size-btn { justify-content: center; padding: .75rem .5rem; font-weight: 600; }
+.size-btn.on { border-color: currentColor; background: var(--scan-ok-soft, rgba(22, 163, 74, .14)); }
+
+/* admin: paid button, proofs in the participant modal */
+.paid-btn.on { border-color: var(--scan-ok, #16a34a); color: var(--scan-ok, #16a34a); }
+.paid-row { display: flex; align-items: center; gap: .6rem; margin: 1rem 0; font-weight: 500; }
+.proof-block { margin-top: 1rem; }
+.proof-block .proof img { max-width: 100%; max-height: 320px; object-fit: contain; border-radius: 8px; }
+
+/* participant profile tab */
+.profile-tab h2 { display: flex; align-items: center; gap: .4rem; }
+.profile-tab .note { display: block; width: 100%; margin-top: .75rem; }
+
+/* participant: edit profile modal */
+.edit-profile { display: grid; gap: 1rem; }
+.edit-profile label { display: grid; gap: .35rem; }
+
+/* Edit profile window. Add to the END of your main CSS. */
+.edit-profile { display: grid; gap: 1rem; }
+.edit-profile label { display: grid; gap: .35rem; }
+
+.ep-hero { display: flex; align-items: center; gap: .9rem; padding: .9rem 1rem; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); }
+.ep-hero > div { display: flex; flex-direction: column; min-width: 0; }
+.ep-hero strong { overflow-wrap: anywhere; }
+.ep-avatar { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; border-radius: 50%;
+  background: var(--ink); color: var(--white); font-weight: 700; letter-spacing: .02em; }
+
+.ep-note { margin: 0; color: var(--gray); font-size: .9rem; }
+.ep-pending { display: flex; align-items: center; gap: .5rem; padding: .6rem .8rem; border-radius: 10px;
+  border: 1px solid var(--warn, #c2410c); background: var(--warn-soft, rgba(194,65,12,.10)); color: var(--warn, #c2410c); font-size: .9rem; font-weight: 500; }
+
+.ep-section { display: grid; gap: .75rem; padding: 1rem; border: 1px solid var(--line); border-radius: 14px; }
+.ep-section h3 { margin: 0; font-size: 1rem; }
+.ep-status { display: flex; flex-wrap: wrap; gap: .4rem; }
+.ep-chip { display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .6rem; border-radius: 999px; border: 1px solid var(--line);
+  font-size: .8rem; color: var(--gray); }
+.ep-chip.ok { color: var(--scan-ok, #16a34a); border-color: var(--scan-ok, #16a34a); }
+.ep-tag { font-size: .8rem; color: var(--gray); }
+
+/* bigger, easier size buttons */
+.size-grid { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 420px) { .size-grid { grid-template-columns: repeat(3, 1fr); } }
+.size-btn { padding: .9rem .5rem; font-size: 1rem; }

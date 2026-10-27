@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, CircleUser, LogOut } from "lucide-react";
+import { ChevronDown, CircleUser, LogOut, UserPen } from "lucide-react";
 import { ThemeToggle } from "./theme.jsx";
+import EditProfile from "../pages/EditProfile.jsx";
 
 const ROLE = { admin: "Admin", staff: "Volunteer", participant: "Participant" };
 
 // One "user" button that holds the signed-in email, the theme switch and Sign out.
 export default function UserMenu({ email, role, onSignOut }) {
     const [open, setOpen] = useState(false);
+    const [editing, setEditing] = useState(false);
     const ref = useRef(null);
 
     useEffect(() => {
@@ -50,6 +52,20 @@ export default function UserMenu({ email, role, onSignOut }) {
                         <span className="muted">{ROLE[role] || role}</span>
                     </div>
                     <ThemeToggle variant="nav" />
+                    {role === "participant" && (
+                        <button
+                            type="button"
+                            className="nav-out"
+                            role="menuitem"
+                            onClick={() => {
+                                setOpen(false);
+                                setEditing(true);
+                            }}
+                        >
+                            <UserPen size={18} aria-hidden="true" />
+                            Edit profile
+                        </button>
+                    )}
                     <button
                         type="button"
                         className="nav-out"
@@ -60,6 +76,10 @@ export default function UserMenu({ email, role, onSignOut }) {
                         Sign out
                     </button>
                 </div>
+            )}
+
+            {role === "participant" && (
+                <EditProfile open={editing} onClose={() => setEditing(false)} />
             )}
         </div>
     );

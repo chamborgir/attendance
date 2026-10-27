@@ -20,7 +20,7 @@ import { MoreButton, formatTime, usePaging } from "../lib/table.jsx";
 import { useCachedState } from "../lib/cache.js";
 
 const COLUMNS =
-    "id, full_name, school, category, participant_type, email, proof_path, status, created_at, reviewed_at, email_sent_at, email_error, activated_at";
+    "id, full_name, school, category, participant_type, email, proof_path, status, created_at, reviewed_at, email_sent_at, email_error, activated_at, merch_size, merch_proof_path";
 // Supabase returns at most 1000 rows per request, so read in pages.
 async function fetchAll(build) {
     const size = 1000;
@@ -66,6 +66,10 @@ function StatusBadge({ status }) {
 function Review({ reg, onClose, onChanged }) {
     const [url, setUrl] = useState("");
     const [imgState, setImgState] = useState("loading"); // loading | ready | error
+    const [merchUrl, setMerchUrl] = useState("");
+    const [merchState, setMerchState] = useState(
+        reg.merch_proof_path ? "loading" : "none",
+    ); // none | loading | ready | error
     const [busy, setBusy] = useState("");
     const [error, setError] = useState("");
     const [result, setResult] = useState(null);
@@ -91,6 +95,30 @@ function Review({ reg, onClose, onChanged }) {
             cancelled = true;
         };
     }, [reg.proof_path]);
+
+    // the shirt receipt is a separate picture
+    useEffect(() => {
+        if (!reg.merch_proof_path) {
+            setMerchState("none");
+            return undefined;
+        }
+        let cancelled = false;
+        setMerchState("loading");
+        supabase.storage
+            .from(BUCKET)
+            .createSignedUrl(reg.merch_proof_path, 600)
+            .then(({ data, error: err }) => {
+                if (cancelled) return;
+                if (err || !data?.signedUrl) setMerchState("error");
+                else {
+                    setMerchUrl(data.signedUrl);
+                    setMerchState("ready");
+                }
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [reg.merch_proof_path]);
 
     const run = async (action) => {
         setBusy(action);
@@ -151,7 +179,7 @@ function Review({ reg, onClose, onChanged }) {
                 {confirmReject ? (
                     <button
                         type="button"
-                        className="danger"
+                        className="warn"
                         onClick={() => run("reject")}
                         disabled={!!busy}
                     >
@@ -260,6 +288,10 @@ function Review({ reg, onClose, onChanged }) {
                         <dd>{reg.email}</dd>
                     </div>
                     <div>
+                        <dt>Shirt size</dt>
+                        <dd>{reg.merch_size || "No shirt ordered"}</dd>
+                    </div>
+                    <div>
                         <dt>Sent</dt>
                         <dd>{formatTime(reg.created_at)}</dd>
                     </div>
@@ -321,6 +353,50 @@ function Review({ reg, onClose, onChanged }) {
                         </>
                     )}
                 </div>
+
+                {reg.merch_proof_path && (
+                    <div className="proof-block">
+                        <b>Proof of payment: shirt</b>
+                        <div className="proof">
+                            {merchState === "loading" && (
+                                <span className="muted">
+                                    <LoaderCircle
+                                        size={20}
+                                        className="spin"
+                                        aria-hidden="true"
+                                    />{" "}
+                                    Loading shirt proof
+                                </span>
+                            )}
+                            {merchState === "error" && (
+                                <span className="muted">
+                                    <ImageOff size={20} aria-hidden="true" />{" "}
+                                    The shirt proof could not be loaded
+                                </span>
+                            )}
+                            {merchState === "ready" && (
+                                <>
+                                    <img
+                                        src={merchUrl}
+                                        alt={`Proof of payment for the shirt from ${reg.full_name}`}
+                                    />
+                                    <a
+                                        className="proof-open"
+                                        href={merchUrl}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                    >
+                                        <ExternalLink
+                                            size={14}
+                                            aria-hidden="true"
+                                        />
+                                        Open full size
+                                    </a>
+                                </>
+                            )}
+                        </div>
+                    </div>
+                )}
 
                 {approved && reg.email_error && !result && (
                     <Notice kind="error">

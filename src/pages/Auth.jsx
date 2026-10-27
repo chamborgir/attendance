@@ -15,11 +15,12 @@ import { SCHOOLS } from "../lib/schools.js";
 import { compressImage, kb } from "../lib/image.js";
 import { savedRegistration, submitRegistration } from "../lib/register.js";
 import RegistrationStatus from "./RegistrationStatus.jsx";
+import MerchPicker from "./MerchPicker.jsx";
 
 const COPY = {
     register: {
         title: "Register for the 25th Regional Math Wizard (RMW) and 39th Regional Quiz Show (RQS)",
-        lead: "Attach your proof of payment. Once the organizers approve it, we email you a link to activate your account.",
+        lead: "Attach your proof of payment and choose your shirt size, with its own proof of payment. Once the organizers approve it, we email you a link to activate your account.",
     },
     login: { title: "Welcome back", lead: "Sign in to see your QR code." },
     forgot: {
@@ -49,6 +50,7 @@ export default function Auth() {
     const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
     const register = mode === "register";
     const forgot = mode === "forgot";
+    const [merch, setMerch] = useState({ size: "", receipt: null });
 
     const go = (next) => {
         setMode(next);
@@ -105,6 +107,16 @@ export default function Auth() {
                     kind: "error",
                     text: "Please attach your proof of payment.",
                 });
+            if (!merch.size)
+                return setMsg({
+                    kind: "error",
+                    text: "Please choose your shirt size.",
+                });
+            if (!merch.receipt)
+                return setMsg({
+                    kind: "error",
+                    text: "Please attach the proof of payment for your shirt.",
+                });
             setBusy(true);
             try {
                 await submitRegistration(
@@ -116,10 +128,13 @@ export default function Auth() {
                         email: f.email,
                         password: f.password,
                         proof,
+                        merchSize: merch.size,
+                        merchProof: merch.receipt,
                     },
                     setStep,
                 );
                 clearProof();
+                setMerch({ size: "", receipt: null });
                 setMode("status");
             } catch (err) {
                 setMsg({
@@ -283,8 +298,19 @@ export default function Auth() {
                 {!register && emailField}
 
                 {register && (
+                    <MerchPicker
+                        value={merch}
+                        onChange={setMerch}
+                        disabled={busy || packing}
+                        onError={(text) => setMsg({ kind: "error", text })}
+                    />
+                )}
+
+                {register && (
                     <div className="field-group">
-                        <span className="group-label">Proof of payment</span>
+                        <span className="group-label">
+                            Proof of payment: registration
+                        </span>
                         <input
                             ref={fileRef}
                             id="proof"

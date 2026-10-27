@@ -1,0 +1,166 @@
+import { useRef, useState } from "react";
+import { Check, ImagePlus, LoaderCircle, Shirt, X } from "lucide-react";
+import { Modal } from "../lib/ui.jsx";
+import { compressImage, kb } from "../lib/image.js";
+import { MERCH_SIZES } from "../lib/register.js";
+
+// Optional event shirt for the registration form.
+// value: { size: '', receipt: null | { blob, ext, size, originalSize, preview } }
+export default function MerchPicker({ value, onChange, disabled, onError }) {
+    const [open, setOpen] = useState(false);
+    const [packing, setPacking] = useState(false);
+    const fileRef = useRef(null);
+
+    const choose = (size) => {
+        onChange((v) => ({ ...v, size }));
+        setOpen(false);
+    };
+
+    const clearReceipt = () => {
+        onChange((v) => {
+            if (v.receipt?.preview) URL.revokeObjectURL(v.receipt.preview);
+            return { ...v, receipt: null };
+        });
+        if (fileRef.current) fileRef.current.value = "";
+    };
+
+    const pick = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setPacking(true);
+        try {
+            const out = await compressImage(file);
+            onChange((v) => {
+                if (v.receipt?.preview) URL.revokeObjectURL(v.receipt.preview);
+                return {
+                    ...v,
+                    receipt: {
+                        ...out,
+                        size: out.blob.size,
+                        preview: URL.createObjectURL(out.blob),
+                    },
+                };
+            });
+        } catch (err) {
+            clearReceipt();
+            onError?.(err.message);
+        } finally {
+            setPacking(false);
+        }
+    };
+
+    return (
+        <div className="field-group merch">
+            <span className="group-label">Event shirt (lanyard included)</span>
+            <button
+                type="button"
+                className="merch-btn"
+                onClick={() => setOpen(true)}
+                disabled={disabled}
+            >
+                <Shirt size={18} aria-hidden="true" />
+                {value.size
+                    ? `Shirt size ${value.size}`
+                    : "Choose your shirt size"}
+                <span className="muted small-text">
+                    {value.size ? "Change" : "Required"}
+                </span>
+            </button>
+
+            {value.size && (
+                <>
+                    <span className="group-label">
+                        Proof of payment for the shirt
+                    </span>
+                    <input
+                        ref={fileRef}
+                        id="merch-proof"
+                        className="sr"
+                        type="file"
+                        accept="image/*"
+                        onChange={pick}
+                        disabled={disabled || packing}
+                    />
+                    {!value.receipt ? (
+                        <label
+                            htmlFor="merch-proof"
+                            className={"dropzone" + (packing ? " busy" : "")}
+                        >
+                            {packing ? (
+                                <LoaderCircle
+                                    size={22}
+                                    className="spin"
+                                    aria-hidden="true"
+                                />
+                            ) : (
+                                <ImagePlus size={22} aria-hidden="true" />
+                            )}
+                            <span>
+                                {packing
+                                    ? "Shrinking your picture"
+                                    : "Attach the receipt for the shirt (separate from your registration receipt)"}
+                            </span>
+                        </label>
+                    ) : (
+                        <div className="proof-preview">
+                            <img
+                                src={value.receipt.preview}
+                                alt="Your proof of payment for the shirt"
+                            />
+                            <div>
+                                <strong>Ready to send</strong>
+                                <span className="muted small-text">
+                                    Reduced from{" "}
+                                    {kb(value.receipt.originalSize)} to{" "}
+                                    {kb(value.receipt.size)}
+                                </span>
+                            </div>
+                            <button
+                                type="button"
+                                className="icon-btn"
+                                onClick={clearReceipt}
+                                disabled={disabled}
+                                aria-label="Remove shirt receipt"
+                            >
+                                <X size={18} aria-hidden="true" />
+                            </button>
+                        </div>
+                    )}
+                </>
+            )}
+
+            <Modal
+                open={open}
+                onClose={() => setOpen(false)}
+                title="Choose your shirt size"
+                actions={
+                    <button type="button" onClick={() => setOpen(false)}>
+                        Close
+                    </button>
+                }
+            >
+                <div className="size-grid" role="group" aria-label="Shirt size">
+                    {MERCH_SIZES.map((s) => (
+                        <button
+                            key={s}
+                            type="button"
+                            className={
+                                "size-btn" + (value.size === s ? " on" : "")
+                            }
+                            aria-pressed={value.size === s}
+                            onClick={() => choose(s)}
+                        >
+                            {value.size === s && (
+                                <Check size={16} aria-hidden="true" />
+                            )}
+                            {s}
+                        </button>
+                    ))}
+                </div>
+                <p className="muted small-text">
+                    Your lanyard is already included.
+                </p>
+            </Modal>
+        </div>
+    );
+}

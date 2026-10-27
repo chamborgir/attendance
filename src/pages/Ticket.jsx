@@ -4,6 +4,7 @@ import { LogIn, LogOut } from "lucide-react";
 import { supabase } from "../supabase";
 import { useAuth } from "../App.jsx";
 import { cap, formatClock } from "../lib/table.jsx";
+import EditProfile from "./EditProfile.jsx";
 
 export default function Ticket() {
     const { profile } = useAuth();
