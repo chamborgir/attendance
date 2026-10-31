@@ -190,7 +190,6 @@ export default async function handler(req, res) {
         const fields = {
             full_name: reg.full_name,
             school: reg.school,
-            category: reg.category,
             participant_type: reg.participant_type,
             merch_size: reg.merch_size ?? null,
             email: reg.email,

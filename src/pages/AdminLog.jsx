@@ -24,7 +24,7 @@ const COLUMNS = [
     { id: "no", label: "number" },
     { id: "name", label: "name" },
     { id: "school", label: "school" },
-    { id: "category", label: "RMW or RQS" },
+    { id: "type", label: "delegate or volunteer" },
     { id: "day", label: "day" },
     { id: "session", label: "session" },
     { id: "action", label: "time in or out" },
@@ -35,7 +35,6 @@ const SHEET_COLUMNS = [
     { header: "Participant no.", width: 16 },
     { header: "Name", width: 28 },
     { header: "School", width: 36 },
-    { header: "Quizzer type", width: 14 },
     { header: "Participant", width: 14 },
     { header: "Day", width: 8 },
     { header: "Session", width: 12 },
@@ -55,7 +54,7 @@ export default function AdminLog({ logs, byId, filters, setFilters }) {
             no: (l) => byId.get(l.participant_id)?.participant_no ?? "",
             name: (l) => byId.get(l.participant_id)?.full_name ?? "",
             school: (l) => byId.get(l.participant_id)?.school ?? "",
-            category: (l) => byId.get(l.participant_id)?.category ?? "",
+            type: (l) => byId.get(l.participant_id)?.participant_type ?? "",
             day: (l) => l.event_day,
             session: (l) => l.session,
             action: (l) => l.action,
@@ -69,7 +68,7 @@ export default function AdminLog({ logs, byId, filters, setFilters }) {
             if (!logMatches(l, filters)) return false;
             if (!s) return true;
             const p = byId.get(l.participant_id);
-            return `${p?.participant_no} ${p?.full_name} ${p?.school} ${p?.category} ${p?.participant_type}`
+            return `${p?.participant_no} ${p?.full_name} ${p?.school} ${p?.participant_type}`
                 .toLowerCase()
                 .includes(s);
         });
@@ -102,7 +101,6 @@ export default function AdminLog({ logs, byId, filters, setFilters }) {
                         p.participant_no ?? "",
                         p.full_name ?? "",
                         p.school ?? "",
-                        p.category ?? "",
                         p.participant_type ?? "",
                         l.event_day,
                         cap(l.session),
@@ -125,7 +123,7 @@ export default function AdminLog({ logs, byId, filters, setFilters }) {
                 <SearchInput
                     value={q}
                     onChange={setQ}
-                    placeholder="Search name, number, school, RMW, RQS"
+                    placeholder="Search name, number, school"
                 />
                 <FilterPanel
                     activeCount={activeCount}
@@ -180,8 +178,8 @@ export default function AdminLog({ logs, byId, filters, setFilters }) {
                             <SortTh id="school" sort={sort} toggle={toggle}>
                                 School
                             </SortTh>
-                            <SortTh id="category" sort={sort} toggle={toggle}>
-                                RMW/RQS
+                            <SortTh id="type" sort={sort} toggle={toggle}>
+                                Participant
                             </SortTh>
                             <SortTh id="day" sort={sort} toggle={toggle}>
                                 Day
@@ -217,10 +215,11 @@ export default function AdminLog({ logs, byId, filters, setFilters }) {
                                     <td data-label="School" className="more">
                                         {p?.school ?? ""}
                                     </td>
-                                    <td data-label="RMW/RQS" className="more">
-                                        {[p?.category, p?.participant_type]
-                                            .filter(Boolean)
-                                            .join(" ")}
+                                    <td
+                                        data-label="Participant"
+                                        className="more"
+                                    >
+                                        {p?.participant_type ?? ""}
                                     </td>
                                     <td data-label="Day" className="more">
                                         {l.event_day}

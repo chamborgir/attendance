@@ -2,19 +2,20 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { CircleCheck, LoaderCircle, LogIn, QrCode } from "lucide-react";
 import { Notice } from "../lib/ui.jsx";
-import { clearSavedRegistration } from "../lib/register.js";
+import { clearSavedRegistration, markHasAccount } from "../lib/register.js";
 
 // Opened from the approval email: /activate?token=...
 // The link is only used when the person taps the button, so email scanners cannot use it up.
 export default function Activate() {
     const [params] = useSearchParams();
     const navigate = useNavigate();
-    const token = params.get("token");
+    const token = params.get("token") || "";
+    const valid = /^[0-9a-f]{64}$/.test(token);
 
-    const [done, setDone] = useState(false);
+    const [stage, setStage] = useState(valid ? "ready" : "invalid"); // ready | done | invalid
     const [busy, setBusy] = useState(false);
     const [msg, setMsg] = useState(
-        token
+        valid
             ? null
             : {
                   kind: "error",
@@ -32,43 +33,46 @@ export default function Activate() {
                 body: JSON.stringify({ token }),
             });
             const json = await res.json().catch(() => null);
-            if (!res.ok || !json?.ok)
-                throw new Error(
-                    json?.error ||
+            if (!res.ok || !json?.ok) {
+                setMsg({
+                    kind: "error",
+                    text:
+                        json?.error ||
                         "Could not activate your account. Please try again.",
-                );
-            clearSavedRegistration();
-            setDone(true);
-        } catch (e) {
-            setMsg({ kind: "error", text: e.message });
+                });
+            } else {
+                // from now on this browser opens on "Sign in", not "Register"
+                markHasAccount();
+                clearSavedRegistration();
+                setStage("done");
+            }
+        } catch {
+            setMsg({
+                kind: "error",
+                text: "No connection. Please try again.",
+            });
         } finally {
             setBusy(false);
         }
     };
 
+    const goSignIn = () => navigate("/?mode=login", { replace: true });
+
     return (
-        <div className="auth auth-center">
-            {" "}
+        <div className="auth">
             <div className="logo">
                 <QrCode size={26} aria-hidden="true" />
             </div>
-            {done ? (
+
+            {stage === "done" ? (
                 <>
-                    <h1>Your account is active</h1>
+                    <h1>Account active</h1>
                     <p className="muted lead">
                         Sign in with the email and password you chose when you
                         registered to see your QR code.
                     </p>
                     <div className="card">
-                        <button
-                            className="primary"
-                            onClick={() =>
-                                navigate("/", {
-                                    replace: true,
-                                    state: { mode: "login" },
-                                })
-                            }
-                        >
+                        <button className="primary" onClick={goSignIn}>
                             <LogIn size={18} aria-hidden="true" />
                             Sign in
                         </button>
@@ -85,7 +89,7 @@ export default function Activate() {
                         <button
                             className="primary"
                             onClick={activate}
-                            disabled={busy || !token}
+                            disabled={busy || !valid}
                         >
                             {busy ? (
                                 <LoaderCircle

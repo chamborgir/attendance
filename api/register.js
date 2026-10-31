@@ -1,4 +1,4 @@
-// Vercel serverless function: a participant registers (no sign-in needed).
+// Vercel serverless function: a delegate or volunteer registers (no sign-in needed).
 // It creates their account with the password they chose, but the account stays inactive
 // (email not confirmed, no profile) until an admin approves the proof of payment.
 // Needs SUPABASE_SERVICE_ROLE_KEY. Safe to call again after a dropped connection.
@@ -9,16 +9,19 @@ const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const TYPES = ["Delegate", "Volunteer"];
 
-async function register(req, res) {
+export default async function handler(req, res) {
     if (req.method !== "POST")
         return res.status(405).json({ ok: false, error: "method" });
     if (!url || !serviceKey)
-        return res.status(500).json({
-            ok: false,
-            error: "server",
-            message: "Server is missing SUPABASE_SERVICE_ROLE_KEY",
-        });
+        return res
+            .status(500)
+            .json({
+                ok: false,
+                error: "server",
+                message: "Server is missing SUPABASE_SERVICE_ROLE_KEY",
+            });
 
     const b = req.body || {};
     const id = String(b.id || "");
@@ -28,8 +31,7 @@ async function register(req, res) {
     const school = String(b.school || "")
         .trim()
         .slice(0, 120);
-    const category = String(b.category || "");
-    const type = String(b.participantType || "");
+    const participantType = String(b.participantType || "");
     const email = String(b.email || "")
         .trim()
         .toLowerCase();
@@ -40,8 +42,7 @@ async function register(req, res) {
         !UUID.test(id) ||
         !name ||
         !school ||
-        !["RMW", "RQS", "RMW & RQS", "None"].includes(category) ||
-        !["Student", "Coach", "Quizzer"].includes(type) ||
+        !TYPES.includes(participantType) ||
         email.length > 254 ||
         !EMAIL.test(email) ||
         password.length < 8 ||
@@ -87,13 +88,7 @@ async function register(req, res) {
     }
 
     // 4. Create the inactive account
-    const meta = {
-        full_name: name,
-        school,
-        category,
-        participant_type: type,
-        pending: true,
-    };
+    const meta = { full_name: name, school, pending: true };
     let userId;
     let fresh = false;
     const { data: created, error: createError } =
@@ -129,16 +124,17 @@ async function register(req, res) {
     }
 
     // 5. Save the application
-    const { error: insertError } = await admin.from("registrations").insert({
-        id,
-        full_name: name,
-        school,
-        category,
-        participant_type: type,
-        email,
-        proof_path: proof,
-        user_id: userId,
-    });
+    const { error: insertError } = await admin
+        .from("registrations")
+        .insert({
+            id,
+            full_name: name,
+            school,
+            participant_type: participantType,
+            email,
+            proof_path: proof,
+            user_id: userId,
+        });
     if (insertError) {
         // a parallel copy of this same request may have won: that is fine
         const { data: now } = await admin
@@ -149,32 +145,12 @@ async function register(req, res) {
         if (now) return res.status(200).json({ ok: true, status: now.status });
         if (fresh) await admin.auth.admin.deleteUser(userId).catch(() => {});
         const duplicate = insertError.code === "23505";
-        const missingColumn = /category|participant_type/.test(
-            insertError.message || "",
-        );
         return res.status(duplicate ? 409 : 500).json({
             ok: false,
             error: duplicate ? "already_submitted" : "server",
-            message: missingColumn
-                ? "The database is missing the category / participant_type columns. Run supabase/fields.sql in the Supabase SQL Editor."
-                : insertError.message,
+            message: insertError.message,
         });
     }
 
     return res.status(200).json({ ok: true, status: "pending" });
-}
-
-// whatever goes wrong, answer with JSON that says why (the server log has the details)
-export default async function handler(req, res) {
-    try {
-        await register(req, res);
-    } catch (e) {
-        console.error("register failed:", e);
-        if (!res.headersSent)
-            res.status(500).json({
-                ok: false,
-                error: "server",
-                message: e?.message || "Unexpected server error",
-            });
-    }
 }

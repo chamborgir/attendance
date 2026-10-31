@@ -13,13 +13,18 @@ import { supabase } from "../supabase";
 import { Notice } from "../lib/ui.jsx";
 import { SCHOOLS } from "../lib/schools.js";
 import { compressImage, kb } from "../lib/image.js";
-import { savedRegistration, submitRegistration } from "../lib/register.js";
+import {
+    hasAccount,
+    markHasAccount,
+    savedRegistration,
+    submitRegistration,
+} from "../lib/register.js";
 import RegistrationStatus from "./RegistrationStatus.jsx";
 import MerchPicker from "./MerchPicker.jsx";
 
 const COPY = {
     register: {
-        title: "Register for the 25th Regional Math Wizard (RMW) and 39th Regional Quiz Show (RQS)",
+        title: "Register for the 21st RSCon",
         lead: "Attach your proof of payment and choose your shirt size, with its own proof of payment. Once the organizers approve it, we email you a link to activate your account.",
     },
     login: { title: "Welcome back", lead: "Sign in to see your QR code." },
@@ -31,13 +36,18 @@ const COPY = {
 
 export default function Auth() {
     const [mode, setMode] = useState(() =>
-        savedRegistration() ? "status" : "register",
+        new URLSearchParams(window.location.search).get("mode") === "login"
+            ? "login"
+            : savedRegistration()
+              ? "status"
+              : hasAccount()
+                ? "login"
+                : "register",
     );
     const [f, setF] = useState({
         name: "",
         school: "",
         participantType: "",
-        category: "",
         email: "",
         password: "",
     });
@@ -93,7 +103,6 @@ export default function Auth() {
                 !f.name.trim() ||
                 !f.school ||
                 !f.participantType ||
-                !f.category ||
                 !f.email.trim() ||
                 !f.password
             ) {
@@ -124,7 +133,6 @@ export default function Auth() {
                         name: f.name.trim(),
                         school: f.school,
                         participantType: f.participantType,
-                        category: f.category,
                         email: f.email,
                         password: f.password,
                         proof,
@@ -173,6 +181,7 @@ export default function Auth() {
             password: f.password,
         });
         setBusy(false);
+        if (!error) markHasAccount();
         if (error) {
             setMsg({
                 kind: "error",
@@ -272,25 +281,8 @@ export default function Auth() {
                                 <option value="" disabled>
                                     Select one
                                 </option>
-                                <option value="Coach">Coach</option>
-                                <option value="Quizzer">Quizzer</option>
-                                <option value="Student">Student</option>
-                            </select>
-                        </label>
-                        <label>
-                            Quizzer type
-                            <select
-                                required
-                                value={f.category}
-                                onChange={set("category")}
-                            >
-                                <option value="" disabled>
-                                    Select one
-                                </option>
-                                <option value="RMW">RMW</option>
-                                <option value="RQS">RQS</option>
-                                <option value="RMW & RQS">RMW & RQS</option>
-                                <option value="None">None</option>
+                                <option value="Delegate">Delegate</option>
+                                <option value="Volunteer">Volunteer</option>
                             </select>
                         </label>
                     </>

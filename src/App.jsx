@@ -75,7 +75,9 @@ function Header() {
     const { pathname } = useLocation();
     const ref = useRef(null);
     const isAdmin = profile?.role === "admin";
-    const pendingRequests = usePendingCount(isAdmin);
+    // password requests and profile change requests both land in the Inbox
+    const pendingRequests =
+        usePendingCount(isAdmin) + usePendingCount(isAdmin, "change_requests");
     const pendingApprovals = usePendingCount(isAdmin, "registrations");
     const volunteerPending = usePendingCount(isAdmin, "volunteer_requests");
     const pending = pendingRequests + pendingApprovals;

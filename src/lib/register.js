@@ -19,6 +19,9 @@ const write = (key, value) => {
         /* storage unavailable */
     }
 };
+// remembers that this browser has an account, so the first page is "Sign in" and not "Register"
+export const hasAccount = () => read("has-account") === true;
+export const markHasAccount = () => write("has-account", true);
 export const savedRegistration = () => read(SAVED);
 export const clearSavedRegistration = () => {
     try {
@@ -88,7 +91,6 @@ export async function submitRegistration(
     {
         name,
         school,
-        category,
         participantType,
         email,
         password,
@@ -123,7 +125,6 @@ export async function submitRegistration(
                     id,
                     name,
                     school,
-                    category,
                     participantType,
                     email: cleanEmail,
                     password,

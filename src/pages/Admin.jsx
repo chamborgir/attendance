@@ -55,7 +55,7 @@ export default function Admin() {
                     supabase
                         .from("profiles")
                         .select(
-                            "id, participant_no, full_name, school, category, participant_type, email, role, is_paid",
+                            "id, participant_no, full_name, school, participant_type, email, role, is_paid",
                         )
                         .in("role", ["participant", "staff"])
                         .order("id"),

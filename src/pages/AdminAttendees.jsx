@@ -29,7 +29,6 @@ const GETTERS = {
     no: (p) => p.participant_no,
     name: (p) => p.full_name,
     school: (p) => p.school,
-    category: (p) => p.category ?? "",
     type: (p) => p.participant_type ?? "",
     email: (p) => p.email,
     paid: (p) => Number(p.is_paid),
@@ -76,8 +75,7 @@ const COLUMNS = [
     { id: "no", label: "number" },
     { id: "name", label: "name" },
     { id: "school", label: "school" },
-    { id: "category", label: "RMW or RQS" },
-    { id: "type", label: "student or coach" },
+    { id: "type", label: "delegate or volunteer" },
     { id: "email", label: "email" },
     { id: "paid", label: "paid" },
 ];
@@ -92,7 +90,6 @@ export default function AdminAttendees({
 }) {
     const [q, setQ] = useState("");
     const [show, setShow] = useState("all"); // all | recorded | missing
-    const [cat, setCat] = useState("all"); // all | RMW | RQS
     const [kind, setKind] = useState("all"); // all | Student | Coach
     const [openId, setOpenId] = useState(null); // participant shown in the details modal
     const [confirmDelete, setConfirmDelete] = useState(false);
@@ -124,31 +121,28 @@ export default function AdminAttendees({
         const filtered = people.filter((p) => {
             if (show === "recorded" && !matchedIds.has(p.id)) return false;
             if (show === "missing" && matchedIds.has(p.id)) return false;
-            if (cat !== "all" && p.category !== cat) return false;
             if (kind !== "all" && p.participant_type !== kind) return false;
             if (!s) return true;
-            return `${p.participant_no} ${p.full_name} ${p.school} ${p.category} ${p.participant_type} ${p.email}`
+            return `${p.participant_no} ${p.full_name} ${p.school} ${p.participant_type} ${p.email}`
                 .toLowerCase()
                 .includes(s);
         });
         return sortRows(filtered, GETTERS);
-    }, [people, q, show, cat, kind, matchedIds, sort]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [people, q, show, kind, matchedIds, sort]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const { visible, remaining, more } = usePaging(
         rows,
-        `${q}|${show}|${cat}|${kind}|${filters.day}|${filters.session}|${filters.action}|${sort.key}|${sort.dir}`,
+        `${q}|${show}|${kind}|${filters.day}|${filters.session}|${filters.action}|${sort.key}|${sort.dir}`,
     );
 
     const activeCount =
         ["day", "session", "action"].filter((k) => filters[k] !== "all")
             .length +
         (show !== "all" ? 1 : 0) +
-        (cat !== "all" ? 1 : 0) +
         (kind !== "all" ? 1 : 0);
     const reset = () => {
         setFilters(DEFAULT_FILTERS);
         setShow("all");
-        setCat("all");
         setKind("all");
     };
 
@@ -233,7 +227,7 @@ export default function AdminAttendees({
                 <SearchInput
                     value={q}
                     onChange={setQ}
-                    placeholder="Search name, school, RMW, RQS, email"
+                    placeholder="Search name, school, email"
                 />
                 <FilterPanel activeCount={activeCount} onReset={reset}>
                     <FilterBar filters={filters} setFilters={setFilters}>
@@ -249,25 +243,13 @@ export default function AdminAttendees({
                             <option value="missing">No matching scan</option>
                         </select>
                         <select
-                            value={cat}
-                            onChange={(e) => setCat(e.target.value)}
-                            aria-label="Quizzer type"
-                        >
-                            <option value="all">All quizzer types</option>
-                            <option value="RMW">RMW only</option>
-                            <option value="RQS">RQS only</option>
-                            <option value="RMW & RQS">RMW & RQS only</option>
-                            <option value="None">None quizzer only</option>
-                        </select>
-                        <select
                             value={kind}
                             onChange={(e) => setKind(e.target.value)}
                             aria-label="Participant"
                         >
                             <option value="all">All participants</option>
-                            <option value="Coach">Coaches only</option>
-                            <option value="Quizzer">Quizzers only</option>
-                            <option value="Student">Students only</option>
+                            <option value="Delegate">Delegates only</option>
+                            <option value="Volunteer">Volunteers only</option>
                         </select>
                     </FilterBar>
                     <SortSelect
@@ -315,9 +297,6 @@ export default function AdminAttendees({
                             <SortTh id="school" sort={sort} toggle={toggle}>
                                 School
                             </SortTh>
-                            <SortTh id="category" sort={sort} toggle={toggle}>
-                                Quizzer
-                            </SortTh>
                             <SortTh id="type" sort={sort} toggle={toggle}>
                                 Participant
                             </SortTh>
@@ -355,10 +334,7 @@ export default function AdminAttendees({
                                 <td data-label="School" className="more first">
                                     {p.school}
                                 </td>
-                                <td data-label="RMW/RQS" className="more">
-                                    {p.category || ""}
-                                </td>
-                                <td data-label="Student/Coach" className="more">
+                                <td data-label="Participant" className="more">
                                     {p.participant_type || ""}
                                 </td>
                                 <td data-label="Email" className="more muted">
@@ -397,7 +373,7 @@ export default function AdminAttendees({
                         ))}
                         {rows.length === 0 && (
                             <tr>
-                                <td colSpan={7} className="empty">
+                                <td colSpan={6} className="empty">
                                     No attendees match these filters.
                                 </td>
                             </tr>
@@ -413,7 +389,10 @@ export default function AdminAttendees({
                     onClose={closeModal}
                     title={
                         <span className="modal-title">
-                            <span>{open.full_name}</span>
+                            <span className="pd-name">
+                                {open.full_name}
+                                <small>{open.participant_no}</small>
+                            </span>
                             <label className="paid-inline">
                                 <input
                                     type="checkbox"
@@ -467,59 +446,56 @@ export default function AdminAttendees({
                         </>
                     }
                 >
-                    <div className="wide-modal" />
-                    <dl className="kv">
-                        <div>
-                            <dt>Number</dt>
-                            <dd>{open.participant_no}</dd>
-                        </div>
-                        <div>
-                            <dt>School</dt>
-                            <dd>{open.school}</dd>
-                        </div>
-                        <div>
-                            <dt>Quizzer type</dt>
-                            <dd>{open.category || "Not given"}</dd>
-                        </div>
-                        <div>
-                            <dt>Participant</dt>
-                            <dd>{open.participant_type || "Not given"}</dd>
-                        </div>
-                        <div>
-                            <dt>Email</dt>
-                            <dd>{open.email}</dd>
-                        </div>
-                        <div>
-                            <dt>Shirt size</dt>
-                            <dd>
-                                {details === null
-                                    ? "Loading…"
-                                    : details.merch_size || "No shirt ordered"}
-                            </dd>
-                        </div>
-                        <div>
-                            <dt>Scans</dt>
-                            <dd>
-                                {
-                                    logs.filter(
-                                        (l) => l.participant_id === open.id,
-                                    ).length
-                                }
-                            </dd>
-                        </div>
-                    </dl>
+                    <div className="wide-modal pd">
+                        <dl className="pd-meta">
+                            <div>
+                                <dt>Number</dt>
+                                <dd>{open.participant_no}</dd>
+                            </div>
+                            <div>
+                                <dt>Participant</dt>
+                                <dd>{open.participant_type || "–"}</dd>
+                            </div>
+                            <div className="wide">
+                                <dt>School</dt>
+                                <dd>{open.school || "–"}</dd>
+                            </div>
+                            <div>
+                                <dt>Shirt size</dt>
+                                <dd>
+                                    {details === null
+                                        ? "…"
+                                        : details.merch_size || "–"}
+                                </dd>
+                            </div>
+                            <div className="wide">
+                                <dt>Email</dt>
+                                <dd>{open.email}</dd>
+                            </div>
+                            <div>
+                                <dt>Scans</dt>
+                                <dd>
+                                    {
+                                        logs.filter(
+                                            (l) => l.participant_id === open.id,
+                                        ).length
+                                    }
+                                </dd>
+                            </div>
+                        </dl>
 
-                    <div className="proofs-grid">
-                        <Proof
-                            title="Proof of payment: registration"
-                            url={proofs.reg.url}
-                            state={proofs.reg.state}
-                        />
-                        <Proof
-                            title="Proof of payment: shirt"
-                            url={proofs.merch.url}
-                            state={proofs.merch.state}
-                        />
+                        <div className="pd-proofs">
+                            <Proof
+                                title="Registration receipt"
+                                url={proofs.reg.url}
+                                state={proofs.reg.state}
+                            />
+                            <Proof
+                                title="Shirt receipt"
+                                url={proofs.merch.url}
+                                state={proofs.merch.state}
+                            />
+                        </div>
                     </div>
                     {confirmDelete && !deleteError && (
                         <p className="danger-text">

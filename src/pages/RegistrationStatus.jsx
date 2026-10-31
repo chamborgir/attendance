@@ -6,12 +6,12 @@ import {
     LogIn,
     RefreshCw,
     XCircle,
-    MailWarning,
 } from "lucide-react";
 import { Notice } from "../lib/ui.jsx";
 import {
     clearSavedRegistration,
     getRegistrationStatus,
+    markHasAccount,
     savedRegistration,
 } from "../lib/register.js";
 
@@ -24,12 +24,13 @@ const VIEW = {
     approved: {
         Icon: CircleCheck,
         title: "Approved",
-        text: "Your registration is approved. Open the email we sent you and tap the activation link. CHECK YOUR SPAM OR JUNK FOLDER if you cannot find it. Then sign in with the password you chose.",
+        text: "Your registration is approved. Open the email we sent you (check spam too) and tap the activation link to activate your account.",
     },
+    // approved and the person already tapped the activation link
     active: {
         Icon: CircleCheck,
         title: "Account active",
-        text: "Your account is active. Sign in with the email and password you chose to see your QR code.",
+        text: "Your account is active. Sign in with the email and password you chose when you registered.",
     },
     rejected: {
         Icon: XCircle,
@@ -79,22 +80,26 @@ export default function RegistrationStatus({ onSignIn, onRegisterAgain }) {
             document.removeEventListener("visibilitychange", onVisible);
     }, [check]);
 
+    // an active account: this browser should open on "Sign in" from now on
+    useEffect(() => {
+        if (status === "active") markHasAccount();
+    }, [status]);
+
     const { Icon, title, text } = VIEW[status] || VIEW.pending;
     const again = () => {
         clearSavedRegistration();
         onRegisterAgain();
+    };
+    const signIn = () => {
+        markHasAccount();
+        onSignIn();
     };
 
     return (
         <>
             <h1>Registration status</h1>
             <div className="card status-card">
-                <span
-                    className={
-                        "status-ic " +
-                        (status === "active" ? "approved" : status)
-                    }
-                >
+                <span className={"status-ic " + status}>
                     <Icon size={26} aria-hidden="true" />
                 </span>
                 <h2>{title}</h2>
@@ -102,25 +107,15 @@ export default function RegistrationStatus({ onSignIn, onRegisterAgain }) {
                 {saved?.email && (
                     <p className="small-text muted">Sent for {saved.email}</p>
                 )}
-                {(status === "pending" || status === "approved") && (
-                    <p className="spam-note">
-                        <MailWarning size={20} aria-hidden="true" />
-                        <span>
-                            <strong>Check your spam or junk folder.</strong> Our
-                            email can land there. Mark it "Not spam" so the link
-                            works.
-                        </span>
-                    </p>
-                )}
                 {error && <Notice kind="error">{error}</Notice>}
 
                 {status === "active" ? (
-                    <button className="primary" onClick={onSignIn}>
+                    <button className="primary" onClick={signIn}>
                         <LogIn size={18} aria-hidden="true" />
                         Sign in
                     </button>
                 ) : status === "approved" ? (
-                    <button onClick={onSignIn}>
+                    <button className="primary" onClick={signIn}>
                         <LogIn size={18} aria-hidden="true" />I already
                         activated, sign in
                     </button>
@@ -144,7 +139,7 @@ export default function RegistrationStatus({ onSignIn, onRegisterAgain }) {
                 )}
             </div>
             <p className="muted center">
-                <button className="link" onClick={onSignIn}>
+                <button className="link" onClick={signIn}>
                     Sign in
                 </button>
                 {status === "pending" && (

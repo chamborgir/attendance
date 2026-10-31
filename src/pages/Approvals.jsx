@@ -20,7 +20,7 @@ import { MoreButton, formatTime, usePaging } from "../lib/table.jsx";
 import { useCachedState } from "../lib/cache.js";
 
 const COLUMNS =
-    "id, full_name, school, category, participant_type, email, proof_path, status, created_at, reviewed_at, email_sent_at, email_error, activated_at, merch_size, merch_proof_path";
+    "id, full_name, school, participant_type, email, proof_path, status, created_at, reviewed_at, email_sent_at, email_error, activated_at, merch_size, merch_proof_path";
 // Supabase returns at most 1000 rows per request, so read in pages.
 async function fetchAll(build) {
     const size = 1000;
@@ -267,17 +267,6 @@ function Review({ reg, onClose, onChanged }) {
                     <div>
                         <dt>School</dt>
                         <dd>{reg.school}</dd>
-                    </div>
-                    <div>
-                        <dt>Quizzer type</dt>
-                        <dd>
-                            {reg.category === "None" ||
-                            reg.category === "RMW & RQS"
-                                ? reg.category
-                                : reg.category
-                                  ? `${reg.category} Quizzer`
-                                  : "Not given"}
-                        </dd>
                     </div>
                     <div>
                         <dt>Participant</dt>
@@ -579,7 +568,7 @@ export default function Approvals() {
                             <span className="reg-main">
                                 <b>{r.full_name}</b>
                                 <span className="muted">
-                                    {[r.school, r.category, r.participant_type]
+                                    {[r.school, r.participant_type]
                                         .filter(Boolean)
                                         .join(" · ")}
                                 </span>{" "}

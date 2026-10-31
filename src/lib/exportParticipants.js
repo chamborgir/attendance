@@ -106,7 +106,6 @@ export async function exportParticipantsXlsx({
         ["Participant no.", 16],
         ["Name", 28],
         ["School", 36],
-        ["Quizzer type", 14],
         ["Participant", 14],
         ["Email", 32],
         ["Paid", 8],
@@ -126,7 +125,6 @@ export async function exportParticipantsXlsx({
             p.participant_no ?? "",
             p.full_name ?? "",
             p.school ?? "",
-            p.category ?? "",
             p.participant_type ?? "",
             p.email ?? "",
             p.is_paid ? "Yes" : "No",
@@ -136,14 +134,14 @@ export async function exportParticipantsXlsx({
             r?.merch_proof_path ? "" : "None",
         ]);
     });
-    ws.getColumn(9).numFmt = "yyyy-mm-dd hh:mm";
+    ws.getColumn(8).numFmt = "yyyy-mm-dd hh:mm";
 
     const jobs = [];
     rows.forEach(({ r }, i) => {
         if (r?.proof_path)
-            jobs.push({ row: i + 1, col: 9, path: r.proof_path });
+            jobs.push({ row: i + 1, col: 8, path: r.proof_path });
         if (r?.merch_proof_path)
-            jobs.push({ row: i + 1, col: 10, path: r.merch_proof_path });
+            jobs.push({ row: i + 1, col: 9, path: r.merch_proof_path });
     });
     let done = 0;
     await pool(jobs, 6, async (job) => {
@@ -192,7 +190,6 @@ export async function exportParticipantsXlsx({
         ["Participant no.", 16],
         ["Name", 28],
         ["School", 36],
-        ["Quizzer type", 14],
         ["Participant", 14],
         ["Day", 8],
         ["Session", 12],
@@ -211,7 +208,6 @@ export async function exportParticipantsXlsx({
                 p.participant_no ?? "",
                 p.full_name ?? "",
                 p.school ?? "",
-                p.category ?? "",
                 p.participant_type ?? "",
                 l.event_day,
                 cap(l.session),

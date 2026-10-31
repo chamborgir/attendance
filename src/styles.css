@@ -731,3 +731,36 @@ dialog:has(.wide-modal) { width: min(960px, 96vw); max-width: none; }
 .size-grid { grid-template-columns: repeat(4, 1fr); }
 @media (max-width: 420px) { .size-grid { grid-template-columns: repeat(3, 1fr); } }
 .size-btn { padding: .9rem .5rem; font-size: 1rem; }
+
+/* Participant details window in the admin dashboard: compact, minimal. Add to the END of your main CSS. */
+dialog:has(.pd) { width: min(780px, 96vw); max-width: none; }
+dialog:has(.pd) .dialog-body, dialog:has(.pd) .modal-body { gap: .75rem; }
+
+.modal-title { gap: .75rem; }
+.pd-name { display: inline-flex; align-items: baseline; gap: .6rem; min-width: 0; overflow-wrap: anywhere; }
+.pd-name small { font-size: .78rem; font-weight: 500; color: var(--gray); letter-spacing: .02em; }
+.paid-inline { padding: .25rem .6rem; border: 1px solid var(--line); border-radius: 999px; font-size: .85rem; }
+
+.pd { display: grid; gap: .9rem; }
+.pd-meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem 1rem; margin: 0; padding: .8rem 0;
+  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.pd-meta > div { display: grid; gap: .1rem; min-width: 0; }
+.pd-meta .wide { grid-column: span 2; }
+.pd-meta dt { margin: 0; font-size: .7rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--gray); }
+.pd-meta dd { margin: 0; font-size: .92rem; overflow-wrap: anywhere; }
+
+.pd-proofs { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.pd .proof-block { margin: 0; display: grid; gap: .35rem; }
+.pd .proof-block b { font-size: .7rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--gray); }
+.pd .proof { display: grid; place-items: center; min-height: 140px; padding: .4rem; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); }
+.pd .proof img { display: block; max-width: 100%; max-height: 230px; object-fit: contain; border-radius: 6px; }
+.pd .proof .muted { display: inline-flex; align-items: center; gap: .35rem; font-size: .85rem; }
+
+@media (max-width: 640px) {
+  .pd-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pd-meta .wide { grid-column: span 2; }
+  .pd-proofs { grid-template-columns: 1fr; }
+}
+
+/* Activate page: full-width, centered button (same look as the sign-in form). Add to the END of your main CSS. */
+.auth .card > button { display: flex; align-items: center; justify-content: center; gap: .5rem; width: 100%; }
