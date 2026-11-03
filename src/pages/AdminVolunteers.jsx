@@ -455,7 +455,7 @@ export default function AdminVolunteers({ volunteers, onRemoved }) {
                                     </td>
                                     <td className="tick">
                                         <button
-                                            className="small primary"
+                                            className="small primary ok"
                                             disabled={working === r.id}
                                             onClick={() => decide(r, "approve")}
                                         >
@@ -506,7 +506,7 @@ export default function AdminVolunteers({ volunteers, onRemoved }) {
                 onConfirm={() => decide(rejecting, "reject")}
             >
                 {rejecting && (
-                    <span className="danger-zone">
+                    <span className="warn-zone">
                         {`${rejecting.full_name} (${rejecting.email}) will not get an account. Their sign up is removed.`}
                     </span>
                 )}

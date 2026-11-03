@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, CircleUser, LogOut, UserPen } from "lucide-react";
+import { ChevronUp, LogOut, UserPen } from "lucide-react";
 import { ThemeToggle } from "./theme.jsx";
 import EditProfile from "../pages/EditProfile.jsx";
 
 const ROLE = { admin: "Admin", staff: "Volunteer", participant: "Participant" };
 
-// One "user" button that holds the signed-in email, the theme switch and Sign out.
-export default function UserMenu({ email, role, onSignOut }) {
+// Sidebar footer: avatar + name. Opens upward with theme switch, Edit profile and Sign out.
+export default function UserMenu({ email, name, role, onSignOut }) {
     const [open, setOpen] = useState(false);
     const [editing, setEditing] = useState(false);
     const ref = useRef(null);
+    const shown = name || email || "Account";
 
     useEffect(() => {
         if (!open) return undefined;
@@ -29,27 +30,11 @@ export default function UserMenu({ email, role, onSignOut }) {
 
     return (
         <div className="usermenu" ref={ref}>
-            <button
-                type="button"
-                className="usermenu-btn"
-                aria-haspopup="menu"
-                aria-expanded={open}
-                onClick={() => setOpen((o) => !o)}
-            >
-                <CircleUser size={20} aria-hidden="true" />
-                <span className="usermenu-label">{email || "Account"}</span>
-                <ChevronDown
-                    size={16}
-                    aria-hidden="true"
-                    className={open ? "flip" : ""}
-                />
-            </button>
-
             {open && (
                 <div className="usermenu-pop" role="menu">
                     <div className="usermenu-who">
-                        <strong>{email}</strong>
-                        <span className="muted">{ROLE[role] || role}</span>
+                        <strong>{shown}</strong>
+                        <span className="muted">{email}</span>
                     </div>
                     <ThemeToggle variant="nav" />
                     {role === "participant" && (
@@ -77,6 +62,27 @@ export default function UserMenu({ email, role, onSignOut }) {
                     </button>
                 </div>
             )}
+
+            <button
+                type="button"
+                className="usermenu-btn"
+                aria-haspopup="menu"
+                aria-expanded={open}
+                onClick={() => setOpen((o) => !o)}
+            >
+                <span className="avatar" aria-hidden="true">
+                    {shown.trim().charAt(0).toUpperCase()}
+                </span>
+                <span className="usermenu-text">
+                    <span className="usermenu-label">{shown}</span>
+                    <span className="usermenu-role">{ROLE[role] || role}</span>
+                </span>
+                <ChevronUp
+                    size={16}
+                    aria-hidden="true"
+                    className={open ? "flip" : ""}
+                />
+            </button>
 
             {role === "participant" && (
                 <EditProfile open={editing} onClose={() => setEditing(false)} />

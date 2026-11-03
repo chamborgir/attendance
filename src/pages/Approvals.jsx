@@ -206,7 +206,7 @@ function Review({ reg, onClose, onChanged }) {
                 )}
                 <button
                     type="button"
-                    className="primary"
+                    className="primary ok"
                     onClick={() => run("approve")}
                     disabled={!!busy || imgState === "loading"}
                 >

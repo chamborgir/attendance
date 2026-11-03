@@ -5,7 +5,6 @@ import {
     LoaderCircle,
     LogIn,
     Mail,
-    QrCode,
     Send,
     X,
 } from "lucide-react";
@@ -24,7 +23,7 @@ import MerchPicker from "./MerchPicker.jsx";
 
 const COPY = {
     register: {
-        title: "Register for the 21st RSCon",
+        title: "21st Regional Student Conference Registration",
         lead: "Attach your proof of payment and choose your shirt size, with its own proof of payment. Once the organizers approve it, we email you a link to activate your account.",
     },
     login: { title: "Welcome back", lead: "Sign in to see your QR code." },
@@ -33,6 +32,16 @@ const COPY = {
         lead: "Send a request to the organizers. Once they approve it, a link to choose a new password is emailed to you.",
     },
 };
+
+// Event picture behind the page header, with the page title sitting on its lower half
+function AuthHero({ title }) {
+    return (
+        <header className="auth-hero">
+            <div className="auth-hero-bg" aria-hidden="true" />
+            {title && <h1>{title}</h1>}
+        </header>
+    );
+}
 
 export default function Auth() {
     const [mode, setMode] = useState(() =>
@@ -195,9 +204,7 @@ export default function Auth() {
     if (mode === "status") {
         return (
             <div className="auth">
-                <div className="logo">
-                    <QrCode size={26} aria-hidden="true" />
-                </div>
+                <AuthHero />
                 <RegistrationStatus
                     onSignIn={() => go("login")}
                     onRegisterAgain={() => go("register")}
@@ -235,10 +242,7 @@ export default function Auth() {
 
     return (
         <div className="auth">
-            <div className="logo">
-                <QrCode size={26} aria-hidden="true" />
-            </div>
-            <h1>{COPY[mode].title}</h1>
+            <AuthHero title={COPY[mode].title} />
             <p className="muted lead">{COPY[mode].lead}</p>
 
             <form className="card" onSubmit={submit}>

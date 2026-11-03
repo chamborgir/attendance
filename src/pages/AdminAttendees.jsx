@@ -320,16 +320,7 @@ export default function AdminAttendees({
                                     <b>{p.participant_no}</b>
                                 </td>
                                 <td data-label="Name" className="pri pri-name">
-                                    <button
-                                        type="button"
-                                        className="link-btn"
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            setOpenId(p.id);
-                                        }}
-                                    >
-                                        {p.full_name}
-                                    </button>
+                                    {p.full_name}
                                 </td>
                                 <td data-label="School" className="more first">
                                     {p.school}
@@ -446,31 +437,32 @@ export default function AdminAttendees({
                         </>
                     }
                 >
-                    <div className="wide-modal pd">
-                        <dl className="pd-meta">
+                    <div className="review pd">
+                        <dl className="kv">
                             <div>
                                 <dt>Number</dt>
                                 <dd>{open.participant_no}</dd>
                             </div>
                             <div>
                                 <dt>Participant</dt>
-                                <dd>{open.participant_type || "–"}</dd>
+                                <dd>{open.participant_type || "Not given"}</dd>
                             </div>
-                            <div className="wide">
+                            <div>
                                 <dt>School</dt>
-                                <dd>{open.school || "–"}</dd>
+                                <dd>{open.school || "Not given"}</dd>
+                            </div>
+                            <div>
+                                <dt>Email</dt>
+                                <dd>{open.email}</dd>
                             </div>
                             <div>
                                 <dt>Shirt size</dt>
                                 <dd>
                                     {details === null
                                         ? "…"
-                                        : details.merch_size || "–"}
+                                        : details.merch_size ||
+                                          "No shirt ordered"}
                                 </dd>
-                            </div>
-                            <div className="wide">
-                                <dt>Email</dt>
-                                <dd>{open.email}</dd>
                             </div>
                             <div>
                                 <dt>Scans</dt>
@@ -484,14 +476,14 @@ export default function AdminAttendees({
                             </div>
                         </dl>
 
-                        <div className="pd-proofs">
+                        <div className="proofs-grid">
                             <Proof
-                                title="Registration receipt"
+                                title="Proof of payment: registration"
                                 url={proofs.reg.url}
                                 state={proofs.reg.state}
                             />
                             <Proof
-                                title="Shirt receipt"
+                                title="Proof of payment: shirt"
                                 url={proofs.merch.url}
                                 state={proofs.merch.state}
                             />

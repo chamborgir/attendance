@@ -4,7 +4,17 @@ import { Modal } from "../lib/ui.jsx";
 import { compressImage, kb } from "../lib/image.js";
 import { MERCH_SIZES } from "../lib/register.js";
 
-// Optional event shirt for the registration form.
+// Width x length in inches (from the printed size chart); 3XL is not on the chart
+const SIZE_INFO = {
+    XS: '18" × 27½"',
+    S: '19" × 28½"',
+    M: '20" × 29½"',
+    L: '21" × 30½"',
+    XL: '22" × 31½"',
+    "2XL": '23" × 31¾"',
+};
+
+// Event shirt for the registration form.
 // value: { size: '', receipt: null | { blob, ext, size, originalSize, preview } }
 export default function MerchPicker({ value, onChange, disabled, onError }) {
     const [open, setOpen] = useState(false);
@@ -139,6 +149,12 @@ export default function MerchPicker({ value, onChange, disabled, onError }) {
                     </button>
                 }
             >
+                <img
+                    className="size-chart"
+                    src="/size-chart.png"
+                    alt="Size chart: width and length in inches for each shirt size"
+                    loading="lazy"
+                />
                 <div className="size-grid" role="group" aria-label="Shirt size">
                     {MERCH_SIZES.map((s) => (
                         <button
@@ -150,10 +166,15 @@ export default function MerchPicker({ value, onChange, disabled, onError }) {
                             aria-pressed={value.size === s}
                             onClick={() => choose(s)}
                         >
-                            {value.size === s && (
-                                <Check size={16} aria-hidden="true" />
+                            <span className="size-name">
+                                {value.size === s && (
+                                    <Check size={16} aria-hidden="true" />
+                                )}
+                                {s}
+                            </span>
+                            {SIZE_INFO[s] && (
+                                <span className="size-dim">{SIZE_INFO[s]}</span>
                             )}
-                            {s}
                         </button>
                     ))}
                 </div>

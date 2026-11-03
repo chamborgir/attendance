@@ -123,7 +123,7 @@ function ChangeReview({ req, onClose, onDecide, busy }) {
                     </button>
                     <button
                         type="button"
-                        className="primary"
+                        className="primary ok"
                         onClick={() => onDecide("approve")}
                         disabled={busy}
                     >
@@ -362,11 +362,11 @@ export default function Inbox() {
 
     return (
         <div className="page narrow-wide">
-            <h1>Admin Inbox</h1>
+            <h1>Password requests</h1>
             <p className="muted">
                 Participants, volunteers and admins who tapped "Forgot password"
-                or edits their profile appear here. Approving emails them a link
-                to choose a new password.
+                appear here. Approving emails them a link to choose a new
+                password.
             </p>
 
             {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
@@ -495,7 +495,7 @@ export default function Inbox() {
                         </div>
                         <div className="actions">
                             <button
-                                className="primary"
+                                className="primary ok"
                                 onClick={() => setConfirm(r)}
                             >
                                 <Mail size={18} aria-hidden="true" />
@@ -575,11 +575,11 @@ export default function Inbox() {
                 onCancel={() => setConfirm(null)}
             >
                 {confirm && (
-                    <>
+                    <span className="ok-zone">
                         We will email {confirm.email} a link so{" "}
                         {nameOf(confirm)} can choose a new password. Their
                         current password keeps working until they do.
-                    </>
+                    </span>
                 )}
             </ConfirmDialog>
 
