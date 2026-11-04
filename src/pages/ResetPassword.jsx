@@ -41,7 +41,7 @@ export default function ResetPassword() {
     };
 
     return (
-        <div className="auth auth-center">
+        <div className="auth auth-center reset-password">
             <div className="logo">
                 <QrCode size={26} aria-hidden="true" />
             </div>

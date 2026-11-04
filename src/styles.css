@@ -343,6 +343,11 @@ button.link svg { vertical-align: -3px; margin-right: .25rem; }
 .lead { margin: 0 0 1.5rem; }
 .auth .card { margin-bottom: 1.25rem; }
 .forgot-link { align-self: flex-end; margin-top: -.25rem; font-weight: 500; font-size: .875rem; }
+.reset-password h1 { margin-bottom: .9rem; }
+.reset-password .card { width: 100%; }
+.reset-password label { gap: .55rem; }
+.reset-password .small-text { display: block; margin-top: .1rem; line-height: 1.4; }
+.reset-password .card > button { min-height: 48px; }
 
 /* ---------- participant ticket ---------- */
 .ticket {
@@ -719,6 +724,7 @@ input[type=file] { height: auto; padding: .6rem .8rem; }
   input:not([type=checkbox]), select { font-size: 16px; }
   .card { padding: 1.15rem; border-radius: 20px; }
   .auth .card { padding: 1.15rem; }
+  .reset-password { padding: max(2rem, 7dvh) 1rem calc(2rem + env(safe-area-inset-bottom)); }
 
   /* windows become full-height sheets from the bottom */
   .dialog:has(.edit-profile), .dialog:has(.wide-modal), .dialog:has(.pd) {

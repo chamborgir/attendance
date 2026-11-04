@@ -362,7 +362,7 @@ export default function Inbox() {
 
     return (
         <div className="page narrow-wide">
-            <h1>Password requests</h1>
+            <h1>Admin Inbox</h1>
             <p className="muted">
                 Participants, volunteers and admins who tapped "Forgot password"
                 appear here. Approving emails them a link to choose a new
