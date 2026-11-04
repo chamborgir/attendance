@@ -34,7 +34,7 @@ export default async function handler(req, res) {
 
     const { data: reg } = await admin
         .from("registrations")
-        .select("id, user_id, status, activated_at, activation_expires")
+        .select("id, user_id, status, activated_at, activation_expires, registration_option")
         .eq("activation_hash", hash)
         .maybeSingle();
 
@@ -46,8 +46,9 @@ export default async function handler(req, res) {
                 error: "This link is not valid anymore. Ask the organizers to send you a new activation email.",
             });
     }
+    const merchOnly = reg.registration_option === "merch_only";
     if (reg.activated_at)
-        return res.status(200).json({ ok: true, already: true });
+        return res.status(200).json({ ok: true, already: true, merchOnly });
     if (
         !reg.activation_expires ||
         new Date(reg.activation_expires) < new Date()
@@ -75,5 +76,5 @@ export default async function handler(req, res) {
         .from("registrations")
         .update({ activated_at: new Date().toISOString() })
         .eq("id", reg.id);
-    return res.status(200).json({ ok: true });
+    return res.status(200).json({ ok: true, merchOnly });
 }

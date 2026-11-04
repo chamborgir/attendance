@@ -11,6 +11,7 @@ export default function Ticket() {
     const [logs, setLogs] = useState([]);
 
     useEffect(() => {
+        if (profile.merch_only) return undefined;
         let active = true;
         supabase
             .from("attendance_logs")
@@ -43,6 +44,28 @@ export default function Ticket() {
             supabase.removeChannel(ch);
         };
     }, [profile.id]);
+
+    if (profile.merch_only)
+        return (
+            <div className="page narrow">
+                <h1>Merch-only account</h1>
+                <section className="card">
+                    <p>
+                        Your shirt order has been approved. This account does
+                        not include event attendance.
+                    </p>
+                    <p>
+                        Participant number: <strong>N/A</strong>
+                    </p>
+                    <p>
+                        QR code: <strong>N/A</strong>
+                    </p>
+                    <p className="muted">
+                        Shirt size: {profile.merch_size || "Not available"}
+                    </p>
+                </section>
+            </div>
+        );
 
     return (
         <div className="page narrow">

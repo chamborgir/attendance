@@ -4,22 +4,36 @@ import { Modal } from "../lib/ui.jsx";
 import { compressImage, kb } from "../lib/image.js";
 import { MERCH_SIZES } from "../lib/register.js";
 
-// Width x length in inches (from the printed size chart); 3XL is not on the chart
+// From the final size chart (inches). 3XL costs extra.
 const SIZE_INFO = {
-    XS: '18" × 27½"',
-    S: '19" × 28½"',
-    M: '20" × 29½"',
-    L: '21" × 30½"',
-    XL: '22" × 31½"',
-    "2XL": '23" × 31¾"',
+    XS: 'Chest 39"',
+    S: 'Chest 41"',
+    M: 'Chest 42½"',
+    L: 'Chest 44½"',
+    XL: 'Chest 46"',
+    "2XL": 'Chest 48"',
+    "3XL": 'Chest 52"',
 };
+const SIZE_FEE = { "3XL": 100 }; // extra pesos on top of the shirt price
+const CUSTOM_SIZE_FEE = 100;
 
 // Event shirt for the registration form.
 // value: { size: '', receipt: null | { blob, ext, size, originalSize, preview } }
-export default function MerchPicker({ value, onChange, disabled, onError }) {
+export default function MerchPicker({
+    value,
+    onChange,
+    disabled,
+    onError,
+    showProof = true,
+    groupLabel = "Event shirt (lanyard included)",
+}) {
     const [open, setOpen] = useState(false);
     const [packing, setPacking] = useState(false);
     const fileRef = useRef(null);
+    const customSize = MERCH_SIZES.includes(value.size) ? "" : value.size;
+    const sizeFee =
+        SIZE_FEE[value.size] ??
+        (customSize ? CUSTOM_SIZE_FEE : 0);
 
     const choose = (size) => {
         onChange((v) => ({ ...v, size }));
@@ -61,7 +75,7 @@ export default function MerchPicker({ value, onChange, disabled, onError }) {
 
     return (
         <div className="field-group merch">
-            <span className="group-label">Event shirt (lanyard included)</span>
+            <span className="group-label">{groupLabel}</span>
             <button
                 type="button"
                 className="merch-btn"
@@ -70,14 +84,14 @@ export default function MerchPicker({ value, onChange, disabled, onError }) {
             >
                 <Shirt size={18} aria-hidden="true" />
                 {value.size
-                    ? `Shirt size ${value.size}`
+                    ? `Shirt size ${value.size}${sizeFee ? ` (+₱${sizeFee})` : ""}`
                     : "Choose your shirt size"}
                 <span className="muted small-text">
                     {value.size ? "Change" : "Required"}
                 </span>
             </button>
 
-            {value.size && (
+            {showProof && value.size && (
                 <>
                     <span className="group-label">
                         Proof of payment for the shirt
@@ -175,11 +189,36 @@ export default function MerchPicker({ value, onChange, disabled, onError }) {
                             {SIZE_INFO[s] && (
                                 <span className="size-dim">{SIZE_INFO[s]}</span>
                             )}
+                            {SIZE_FEE[s] && (
+                                <span className="size-fee">
+                                    +₱{SIZE_FEE[s]}
+                                </span>
+                            )}
                         </button>
                     ))}
                 </div>
+                <label>
+                    4XL and above (enter your size)
+                    <input
+                        type="text"
+                        value={customSize}
+                        maxLength={20}
+                        placeholder="For example, 4XL or 5XL"
+                        aria-label="4XL and above shirt size"
+                        onChange={(e) =>
+                            onChange((v) => ({ ...v, size: e.target.value }))
+                        }
+                        onBlur={(e) => {
+                            const size = e.target.value.trim().toUpperCase();
+                            onChange((v) => ({ ...v, size }));
+                        }}
+                        disabled={disabled}
+                    />
+                    <span className="muted small-text">+₱100</span>
+                </label>
                 <p className="muted small-text">
-                    Your lanyard is already included.
+                    3XL and 4XL+ sizes cost ₱100 more. Your lanyard is already
+                    included.
                 </p>
             </Modal>
         </div>

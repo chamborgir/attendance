@@ -20,7 +20,7 @@ import { MoreButton, formatTime, usePaging } from "../lib/table.jsx";
 import { useCachedState } from "../lib/cache.js";
 
 const COLUMNS =
-    "id, full_name, school, participant_type, email, proof_path, status, created_at, reviewed_at, email_sent_at, email_error, activated_at, merch_size, merch_proof_path";
+    "id, full_name, school, participant_type, registration_option, email, proof_path, status, created_at, reviewed_at, email_sent_at, email_error, activated_at, merch_size, merch_proof_path";
 // Supabase returns at most 1000 rows per request, so read in pages.
 async function fetchAll(build) {
     const size = 1000;
@@ -269,9 +269,19 @@ function Review({ reg, onClose, onChanged }) {
                         <dd>{reg.school}</dd>
                     </div>
                     <div>
-                        <dt>Participant</dt>
-                        <dd>{reg.participant_type || "Not given"}</dd>
+                        <dt>Registration option</dt>
+                        <dd>
+                            {reg.registration_option === "merch_only"
+                                ? "Merch Only · Student"
+                                : "Registration Fee"}
+                        </dd>
                     </div>
+                    {reg.registration_option !== "merch_only" && (
+                        <div>
+                            <dt>Participant</dt>
+                            <dd>{reg.participant_type || "Not given"}</dd>
+                        </div>
+                    )}
                     <div>
                         <dt>Email</dt>
                         <dd>{reg.email}</dd>
@@ -325,6 +335,11 @@ function Review({ reg, onClose, onChanged }) {
                     )}
                     {imgState === "ready" && (
                         <>
+                            <b>
+                                {reg.registration_option === "merch_only"
+                                    ? "Merch-only payment proof"
+                                    : "Registration-fee payment proof"}
+                            </b>
                             <img
                                 src={url}
                                 alt={`Proof of payment from ${reg.full_name}`}
@@ -568,7 +583,12 @@ export default function Approvals() {
                             <span className="reg-main">
                                 <b>{r.full_name}</b>
                                 <span className="muted">
-                                    {[r.school, r.participant_type]
+                                    {[
+                                        r.school,
+                                        r.registration_option === "merch_only"
+                                            ? "Merch Only · Student"
+                                            : r.participant_type,
+                                    ]
                                         .filter(Boolean)
                                         .join(" · ")}
                                 </span>{" "}

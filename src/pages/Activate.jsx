@@ -14,6 +14,7 @@ export default function Activate() {
 
     const [stage, setStage] = useState(valid ? "ready" : "invalid"); // ready | done | invalid
     const [busy, setBusy] = useState(false);
+    const [merchOnly, setMerchOnly] = useState(false);
     const [msg, setMsg] = useState(
         valid
             ? null
@@ -41,6 +42,7 @@ export default function Activate() {
                         "Could not activate your account. Please try again.",
                 });
             } else {
+                setMerchOnly(!!json.merchOnly);
                 // from now on this browser opens on "Sign in", not "Register"
                 markHasAccount();
                 clearSavedRegistration();
@@ -59,7 +61,7 @@ export default function Activate() {
     const goSignIn = () => navigate("/?mode=login", { replace: true });
 
     return (
-        <div className="auth">
+        <div className="auth auth-center">
             <div className="logo">
                 <QrCode size={26} aria-hidden="true" />
             </div>
@@ -68,8 +70,9 @@ export default function Activate() {
                 <>
                     <h1>Account active</h1>
                     <p className="muted lead">
-                        Sign in with the email and password you chose when you
-                        registered to see your QR code.
+                        {merchOnly
+                            ? "Your merch-only account is active. It does not have a participant number or QR code."
+                            : "Sign in with the email and password you chose when you registered to see your QR code."}
                     </p>
                     <div className="card">
                         <button className="primary" onClick={goSignIn}>

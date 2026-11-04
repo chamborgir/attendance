@@ -26,10 +26,10 @@ import { BUCKET } from "../lib/register.js";
 import { exportParticipantsXlsx } from "../lib/exportParticipants.js";
 
 const GETTERS = {
-    no: (p) => p.participant_no,
+    no: (p) => (p.merch_only ? "N/A" : p.participant_no),
     name: (p) => p.full_name,
     school: (p) => p.school,
-    type: (p) => p.participant_type ?? "",
+    type: (p) => (p.merch_only ? "Merch Only" : p.participant_type ?? ""),
     email: (p) => p.email,
     paid: (p) => Number(p.is_paid),
 };
@@ -121,9 +121,15 @@ export default function AdminAttendees({
         const filtered = people.filter((p) => {
             if (show === "recorded" && !matchedIds.has(p.id)) return false;
             if (show === "missing" && matchedIds.has(p.id)) return false;
-            if (kind !== "all" && p.participant_type !== kind) return false;
+            if (kind === "merch_only" && !p.merch_only) return false;
+            if (
+                kind !== "all" &&
+                kind !== "merch_only" &&
+                p.participant_type !== kind
+            )
+                return false;
             if (!s) return true;
-            return `${p.participant_no} ${p.full_name} ${p.school} ${p.participant_type} ${p.email}`
+            return `${p.participant_no || "Merch Only"} ${p.full_name} ${p.school} ${p.merch_only ? "Merch Only Student" : p.participant_type} ${p.email}`
                 .toLowerCase()
                 .includes(s);
         });
@@ -196,7 +202,7 @@ export default function AdminAttendees({
         (async () => {
             const { data: reg } = await supabase
                 .from("registrations")
-                .select("proof_path, merch_size, merch_proof_path, created_at")
+                .select("proof_path, merch_size, merch_proof_path, registration_option, created_at")
                 .eq("user_id", openId)
                 .maybeSingle();
             if (cancelled) return;
@@ -247,9 +253,10 @@ export default function AdminAttendees({
                             onChange={(e) => setKind(e.target.value)}
                             aria-label="Participant"
                         >
-                            <option value="all">All participants</option>
+                            <option value="all">All attendees</option>
                             <option value="Delegate">Delegates only</option>
                             <option value="Volunteer">Volunteers only</option>
+                            <option value="merch_only">Merch only</option>
                         </select>
                     </FilterBar>
                     <SortSelect
@@ -317,7 +324,11 @@ export default function AdminAttendees({
                         {visible.map((p) => (
                             <tr key={p.id} {...rowProps(p.id)}>
                                 <td data-label="No." className="pri">
-                                    <b>{p.participant_no}</b>
+                                    <b>
+                                        {p.merch_only
+                                            ? "N/A"
+                                            : p.participant_no || "—"}
+                                    </b>
                                 </td>
                                 <td data-label="Name" className="pri pri-name">
                                     {p.full_name}
@@ -326,7 +337,9 @@ export default function AdminAttendees({
                                     {p.school}
                                 </td>
                                 <td data-label="Participant" className="more">
-                                    {p.participant_type || ""}
+                                    {p.merch_only
+                                        ? "Student · Merch Only"
+                                        : p.participant_type || ""}
                                 </td>
                                 <td data-label="Email" className="more muted">
                                     {p.email}
@@ -382,7 +395,9 @@ export default function AdminAttendees({
                         <span className="modal-title">
                             <span className="pd-name">
                                 {open.full_name}
-                                <small>{open.participant_no}</small>
+                                <small>
+                                    {open.participant_no || "Merch Only"}
+                                </small>
                             </span>
                             <label className="paid-inline">
                                 <input
@@ -441,11 +456,19 @@ export default function AdminAttendees({
                         <dl className="kv">
                             <div>
                                 <dt>Number</dt>
-                                <dd>{open.participant_no}</dd>
+                                <dd>
+                                    {open.merch_only
+                                        ? "N/A"
+                                        : open.participant_no || "Not assigned"}
+                                </dd>
                             </div>
                             <div>
                                 <dt>Participant</dt>
-                                <dd>{open.participant_type || "Not given"}</dd>
+                                <dd>
+                                    {open.merch_only
+                                        ? "Student · Merch Only"
+                                        : open.participant_type || "Not given"}
+                                </dd>
                             </div>
                             <div>
                                 <dt>School</dt>
@@ -478,15 +501,23 @@ export default function AdminAttendees({
 
                         <div className="proofs-grid">
                             <Proof
-                                title="Proof of payment: registration"
+                                title={
+                                    details?.registration_option ===
+                                    "merch_only"
+                                        ? "Proof of payment: merch only"
+                                        : "Proof of payment: registration fee"
+                                }
                                 url={proofs.reg.url}
                                 state={proofs.reg.state}
                             />
-                            <Proof
-                                title="Proof of payment: shirt"
-                                url={proofs.merch.url}
-                                state={proofs.merch.state}
-                            />
+                            {details?.registration_option !== "merch_only" &&
+                                details?.merch_proof_path && (
+                                    <Proof
+                                        title="Proof of payment: shirt"
+                                        url={proofs.merch.url}
+                                        state={proofs.merch.state}
+                                    />
+                                )}
                         </div>
                     </div>
                     {confirmDelete && !deleteError && (

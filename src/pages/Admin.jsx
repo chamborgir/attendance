@@ -50,7 +50,7 @@ export default function Admin() {
 
     const load = useCallback(async () => {
         try {
-            const [acc, lg] = await Promise.all([
+            const [profiles, lg, registrations] = await Promise.all([
                 fetchAll(() =>
                     supabase
                         .from("profiles")
@@ -63,7 +63,40 @@ export default function Admin() {
                 fetchAll(() =>
                     supabase.from("attendance_logs").select("*").order("id"),
                 ),
+                fetchAll(() =>
+                    supabase
+                        .from("registrations")
+                        .select("user_id, email, registration_option, created_at")
+                        .order("created_at", { ascending: false }),
+                ),
             ]);
+            const registrationByUser = new Map();
+            const registrationByEmail = new Map();
+            registrations.forEach((registration) => {
+                if (
+                    registration.user_id &&
+                    !registrationByUser.has(registration.user_id)
+                ) {
+                    registrationByUser.set(
+                        registration.user_id,
+                        registration.registration_option,
+                    );
+                }
+                const email = registration.email?.toLowerCase();
+                if (email && !registrationByEmail.has(email)) {
+                    registrationByEmail.set(
+                        email,
+                        registration.registration_option,
+                    );
+                }
+            });
+            const acc = profiles.map((profile) => ({
+                ...profile,
+                merch_only:
+                    (registrationByUser.get(profile.id) ??
+                        registrationByEmail.get(profile.email?.toLowerCase())) ===
+                    "merch_only",
+            }));
             setAccounts(acc);
             // the fresh list replaces the cached one, so rows deleted since are dropped too
             setLogs(lg);
@@ -89,12 +122,33 @@ export default function Admin() {
             .on(
                 "postgres_changes",
                 { event: "INSERT", schema: "public", table: "profiles" },
-                (p) => setAccounts((prev) => upsert(prev, p.new)),
+                (p) =>
+                    setAccounts((prev) =>
+                        upsert(prev, {
+                            ...p.new,
+                            merch_only:
+                                prev.find((x) => x.id === p.new.id)
+                                    ?.merch_only ?? false,
+                        }),
+                    ),
             )
             .on(
                 "postgres_changes",
                 { event: "UPDATE", schema: "public", table: "profiles" },
-                (p) => setAccounts((prev) => upsert(prev, p.new)),
+                (p) =>
+                    setAccounts((prev) =>
+                        upsert(prev, {
+                            ...p.new,
+                            merch_only:
+                                prev.find((x) => x.id === p.new.id)
+                                    ?.merch_only ?? false,
+                        }),
+                    ),
+            )
+            .on(
+                "postgres_changes",
+                { event: "*", schema: "public", table: "registrations" },
+                () => load(),
             )
             .on(
                 "postgres_changes",
@@ -155,7 +209,7 @@ export default function Admin() {
                 <div className="stat">
                     <Users size={18} aria-hidden="true" />
                     <b>{people.length}</b>
-                    <span>Registered</span>
+                    <span>Participants</span>
                 </div>
                 <div className="stat">
                     <UserCheck size={18} aria-hidden="true" />

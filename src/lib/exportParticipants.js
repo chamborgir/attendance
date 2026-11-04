@@ -78,7 +78,7 @@ export async function exportParticipantsXlsx({
         supabase
             .from("registrations")
             .select(
-                "user_id, status, created_at, proof_path, merch_size, merch_proof_path",
+                "user_id, status, created_at, proof_path, merch_size, merch_proof_path, registration_option",
             )
             .order("created_at"),
     );
@@ -110,8 +110,9 @@ export async function exportParticipantsXlsx({
         ["Email", 32],
         ["Paid", 8],
         ["Shirt size", 11],
+        ["Registration option", 19],
         ["Registered", 20],
-        ["Registration proof of payment", 30],
+        ["Registration / merch-only payment proof", 35],
         ["Shirt proof of payment", 30],
     ];
     ws.columns = cols.map(([header, width]) => ({ header, width }));
@@ -125,23 +126,28 @@ export async function exportParticipantsXlsx({
             p.participant_no ?? "",
             p.full_name ?? "",
             p.school ?? "",
-            p.participant_type ?? "",
+            r?.registration_option === "merch_only"
+                ? "Student · Merch Only"
+                : p.participant_type ?? "",
             p.email ?? "",
             p.is_paid ? "Yes" : "No",
             r?.merch_size || p.merch_size || "",
+            r?.registration_option === "merch_only"
+                ? "Merch Only"
+                : "Registration Fee",
             r?.created_at ? excelDate(r.created_at) : "",
             r?.proof_path ? "" : "None",
             r?.merch_proof_path ? "" : "None",
         ]);
     });
-    ws.getColumn(8).numFmt = "yyyy-mm-dd hh:mm";
+    ws.getColumn(9).numFmt = "yyyy-mm-dd hh:mm";
 
     const jobs = [];
     rows.forEach(({ r }, i) => {
         if (r?.proof_path)
-            jobs.push({ row: i + 1, col: 8, path: r.proof_path });
+            jobs.push({ row: i + 1, col: 9, path: r.proof_path });
         if (r?.merch_proof_path)
-            jobs.push({ row: i + 1, col: 9, path: r.merch_proof_path });
+            jobs.push({ row: i + 1, col: 10, path: r.merch_proof_path });
     });
     let done = 0;
     await pool(jobs, 6, async (job) => {

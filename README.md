@@ -4,10 +4,11 @@ React + Supabase + Vercel. QR codes encode each participant's number (e.g. P-004
 
 ## Setup
 1. Create a Supabase project, then run `supabase/schema.sql` in the SQL Editor.
-2. Auth settings: turn off "Confirm email" (or set up custom SMTP) and raise the auth rate limits for registration day.
-3. `cp .env.example .env` and fill in your project URL and anon key.
-4. `npm install && npm run dev`
-5. Register once in the app, then in the SQL Editor:
+2. Run `supabase/allow-custom-shirt-sizes.sql` and `supabase/registration-options.sql` in the SQL Editor. Registration options are stored on `registrations`; no `profiles.merch_only` column is required.
+3. Auth settings: turn off "Confirm email" (or set up custom SMTP) and raise the auth rate limits for registration day.
+4. `cp .env.example .env` and fill in your project URL and anon key.
+5. `npm install && npm run dev`
+6. Register once in the app, then in the SQL Editor:
    `update profiles set role = 'admin' where email = 'you@example.com';`
    Set `role = 'staff'` for scanner volunteers.
 

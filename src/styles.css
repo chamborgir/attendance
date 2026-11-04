@@ -115,13 +115,13 @@ a { color: var(--accent); }
 .page.wide { max-width: 1240px; }
 
 /* ---------- sidebar shell ---------- */
-.shell { display: grid; grid-template-columns: minmax(0, 1fr) var(--side-w); min-height: 100vh; }
+.shell { display: grid; grid-template-columns: minmax(0, 1fr) var(--side-w); min-height: 100vh; min-height: 100dvh; }
 .shell-main { grid-column: 1; grid-row: 1; }
 .side { grid-column: 2; grid-row: 1; }
 .shell.collapsed { grid-template-columns: minmax(0, 1fr); }
 .shell.collapsed .side { display: none; }
-.shell-main { min-width: 0; display: flex; flex-direction: column; }
-.shell-main > main { flex: 1; }
+.shell-main { min-width: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+.shell-main > main { flex: 1; min-height: 0; }
 
 .side { position: sticky; top: 0; height: 100vh; padding: 1rem 1rem 1rem 0; z-index: 40; }
 .side-in {
@@ -254,6 +254,16 @@ input[type=checkbox] {
 }
 input[type=checkbox]:checked { background-color: var(--accent); background-image: var(--tick); border-color: var(--accent); }
 input[type=checkbox]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.registration-options { display: flex; flex-direction: column; gap: .65rem; margin: 0; padding: 0; border: 0; }
+.registration-options legend { margin-bottom: .45rem; font-size: .875rem; font-weight: 600; }
+.registration-option { display: flex; flex-direction: row; align-items: flex-start; gap: .7rem; padding: .8rem; border: 1px solid var(--line); border-radius: var(--r-sm); cursor: pointer; }
+.registration-option:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.registration-option input[type=radio] { width: 1.1rem; height: 1.1rem; margin: .15rem 0 0; padding: 0; flex: none; accent-color: var(--accent); }
+.registration-option span { display: flex; flex-direction: column; gap: .2rem; }
+.registration-option small { color: var(--gray); font-size: .78rem; font-weight: 400; }
+.registration-option-trigger { width: 100%; height: auto; min-height: 58px; justify-content: space-between; padding: .7rem .85rem; text-align: left; }
+.registration-option-trigger > span { display: flex; flex-direction: column; align-items: flex-start; gap: .2rem; }
+.registration-option-trigger small { color: var(--gray); font-size: .78rem; font-weight: 400; }
 
 button {
   display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
@@ -394,7 +404,7 @@ select option { color: var(--ink); background: var(--white); }
 .dot { width: .55rem; height: .55rem; border-radius: 50%; background: var(--gray-2); }
 .dot.on { background: var(--gold); box-shadow: 0 0 0 4px rgba(245, 179, 1, .25); }
 
-.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin: .75rem 0 1.25rem; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin: .75rem 0 1.25rem; }
 .stat {
   display: flex; flex-direction: column; padding: 1.15rem; border: 1px solid var(--line); border-radius: var(--r-lg);
   background: var(--card); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: var(--shadow-sm);
@@ -559,7 +569,7 @@ button.more { width: 100%; margin-top: .75rem; }
   input[type=checkbox] { width: 1.5rem; height: 1.5rem; }
 
   .filters { grid-template-columns: 1fr 1fr; }
-  .stats { gap: .6rem; }
+  .stats { grid-template-columns: repeat(2, 1fr); gap: .6rem; }
   .stat { padding: .85rem; border-radius: var(--r); }
   .stat b { font-size: 1.4rem; }
   .ticket { border-radius: 26px; }
@@ -888,6 +898,19 @@ h1 {
   letter-spacing: .06em; line-height: 1.2; font-size: clamp(1.15rem, 5vw, 1.6rem);
 }
 .page h1, .auth h1 { overflow-wrap: anywhere; }
+
+/* dashboard counters and admin review/detail dialogs */
+.stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.stat { align-items: center; text-align: center; }
+.stat svg { margin-bottom: .75rem; }
+.dialog:has(.review):not(:has(.pd)) .dialog-actions { justify-content: center; }
+.review > .proof,
+.proof-block > .proof { width: 100%; }
+.review > .proof > img,
+.proof-block > .proof > a > img { margin-inline: auto; object-position: center; }
+.modal-title { width: 100%; }
+.pd-name { flex: 1; }
+.paid-inline { margin-left: auto; }
 @media (max-width: 720px) { h1 { font-size: clamp(1.05rem, 5vw, 1.35rem); } }
 
 /* use on any text: <span className="gotg">21st RSCon</span>
@@ -926,7 +949,7 @@ button.size-btn.on .size-dim { color: rgba(255, 255, 255, .8); }
 :root { --credits-size: .68rem; }
 .guest-shell { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
 .guest-shell > main { flex: 1; }
-.credits { position: relative; padding: .75rem 2.5rem calc(.75rem + env(safe-area-inset-bottom)); text-align: center; color: var(--gray); font-size: var(--credits-size); }
+.credits { position: relative; flex: none; padding: .75rem 2.5rem calc(.75rem + env(safe-area-inset-bottom)); text-align: center; color: var(--gray); font-size: var(--credits-size); }
 .credits span { display: inline-flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .25rem; }
 .credits b { color: var(--ink); font-weight: 600; }
 .react-mark { width: 1.1em; height: 1.1em; color: #61dafb; flex: none; animation: spin 14s linear infinite; }
@@ -942,3 +965,5 @@ button.size-btn.on .size-dim { color: rgba(255, 255, 255, .8); }
 .credits.is-hidden { height: 2rem; padding: 0; }
 .credits.is-hidden .credits-hide { opacity: .55; }
 .credits.is-hidden .credits-hide:hover { opacity: 1; }
+.size-fee { margin-top: .1rem; padding: .05rem .45rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: .7rem; font-weight: 650; }
+button.size-btn.on .size-fee { background: rgba(255, 255, 255, .22); color: #fff; }

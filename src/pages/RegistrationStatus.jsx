@@ -85,7 +85,14 @@ export default function RegistrationStatus({ onSignIn, onRegisterAgain }) {
         if (status === "active") markHasAccount();
     }, [status]);
 
+    const merchOnly = saved?.registrationOption === "merch_only";
     const { Icon, title, text } = VIEW[status] || VIEW.pending;
+    const statusText =
+        merchOnly && status === "pending"
+            ? "We received your merch-only order. The organizers are checking your payment screenshot. You will get an email once it is approved."
+            : merchOnly && status === "approved"
+              ? "Your merch-only order is approved. Open the email we sent you and tap the activation link to activate your account."
+              : text;
     const again = () => {
         clearSavedRegistration();
         onRegisterAgain();
@@ -103,7 +110,7 @@ export default function RegistrationStatus({ onSignIn, onRegisterAgain }) {
                     <Icon size={26} aria-hidden="true" />
                 </span>
                 <h2>{title}</h2>
-                <p className="muted">{text}</p>
+                <p className="muted">{statusText}</p>
                 {saved?.email && (
                     <p className="small-text muted">Sent for {saved.email}</p>
                 )}

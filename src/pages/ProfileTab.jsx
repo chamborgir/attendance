@@ -101,10 +101,23 @@ export default function ProfileTab() {
                     <dt>Name</dt>
                     <dd>{profile?.full_name}</dd>
                 </div>
-                <div>
-                    <dt>Number</dt>
-                    <dd>{profile?.participant_no}</dd>
-                </div>
+                {profile?.merch_only ? (
+                    <>
+                        <div>
+                            <dt>Participant number</dt>
+                            <dd>N/A</dd>
+                        </div>
+                        <div>
+                            <dt>QR code</dt>
+                            <dd>N/A</dd>
+                        </div>
+                    </>
+                ) : (
+                    <div>
+                        <dt>Number</dt>
+                        <dd>{profile?.participant_no}</dd>
+                    </div>
+                )}
                 <div>
                     <dt>School</dt>
                     <dd>{profile?.school}</dd>

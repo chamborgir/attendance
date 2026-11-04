@@ -18,6 +18,7 @@ import {
     PanelRightOpen,
     QrCode,
     ScanLine,
+    Shirt,
     X,
 } from "lucide-react";
 
@@ -46,12 +47,29 @@ function AuthProvider({ children }) {
     useEffect(() => {
         const load = async (session) => {
             if (!session) return setState({ loading: false, profile: null });
-            const { data } = await supabase
+            const { data, error } = await supabase
                 .from("profiles")
                 .select("*")
                 .eq("id", session.user.id)
                 .single();
-            setState({ loading: false, profile: data });
+            if (error) {
+                setState({ loading: false, profile: null });
+                return;
+            }
+            const { data: registrationOption, error: registrationError } =
+                await supabase.rpc("my_registration_option");
+            const merchOnly =
+                registrationError
+                    ? !data.participant_no
+                    : registrationOption === "merch_only" ||
+                      (!registrationOption && !data.participant_no);
+            setState({
+                loading: false,
+                profile: {
+                    ...data,
+                    merch_only: merchOnly,
+                },
+            });
         };
         // setTimeout avoids calling Supabase inside its own auth callback
         const { data } = supabase.auth.onAuthStateChange((_e, session) => {
@@ -274,7 +292,11 @@ function Shell({ children }) {
 
     const links = [];
     if (profile.role === "participant")
-        links.push({ to: "/ticket", label: "My ticket", Icon: QrCode });
+        links.push(
+            profile.merch_only
+                ? { to: "/ticket", label: "My merch", Icon: Shirt }
+                : { to: "/ticket", label: "My ticket", Icon: QrCode },
+        );
     if (profile.role !== "participant")
         links.push({ to: "/scan", label: "Scan", Icon: ScanLine });
     if (isAdmin) {

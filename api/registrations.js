@@ -21,7 +21,7 @@ const esc = (s) =>
             })[c],
     );
 
-async function sendApprovalEmail({ to, name, link }) {
+async function sendApprovalEmail({ to, name, link, merchOnly = false }) {
     const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM } =
         process.env;
     if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) {
@@ -42,13 +42,15 @@ async function sendApprovalEmail({ to, name, link }) {
         await transport.sendMail({
             from: MAIL_FROM || SMTP_USER,
             to,
-            subject: "Your registration is approved: activate your account",
-            text: `Hi ${name},\n\nGood news, your registration was approved.\n\nTo finish, activate your account here:\n${link}\n\nAfter that, sign in with the email and password you chose when you registered to get your QR code.\nIf the link has expired, ask the organizers to send a new one.`,
+            subject: merchOnly
+                ? "Your merch order is approved: activate your account"
+                : "Your registration is approved: activate your account",
+            text: `Hi ${name},\n\nGood news, your ${merchOnly ? "merch order" : "registration"} was approved.\n\nTo finish, activate your account here:\n${link}\n\nAfter that, sign in with the email and password you chose when you registered.${merchOnly ? " This account is for your merch order and does not include a participant number or QR code." : " You can then access your participant QR code."}\nIf the link has expired, ask the organizers to send a new one.`,
             html: `<p>Hi ${esc(name)},</p>
-<p>Good news, your registration was approved.</p>
+<p>Good news, your ${merchOnly ? "merch order" : "registration"} was approved.</p>
 <p>To finish, activate your account:</p>
 <p><a href="${esc(link)}" style="display:inline-block;padding:12px 20px;border-radius:10px;background:#000;color:#fff;text-decoration:none;font-weight:600">Activate my account</a></p>
-<p style="color:#737373">After that, sign in with the email and password you chose when you registered to get your QR code. If the button does not work, copy this address into your browser:<br>${esc(link)}</p>
+<p style="color:#737373">After that, sign in with the email and password you chose when you registered.${merchOnly ? " This account is for your merch order and does not include a participant number or QR code." : " You can then access your participant QR code."} If the button does not work, copy this address into your browser:<br>${esc(link)}</p>
 <p style="color:#737373">If the link has expired, ask the organizers to send a new one.</p>`,
         });
         return { ok: true };
@@ -183,10 +185,32 @@ export default async function handler(req, res) {
     // 5. Approving creates their profile, participant number and marks them as paid
     const { data: existing } = await admin
         .from("profiles")
-        .select("id")
+        .select("id, participant_no")
         .eq("id", userId)
         .maybeSingle();
-    if (!existing || !existing.participant_no) {
+    if (reg.registration_option === "merch_only") {
+        const fields = {
+            full_name: reg.full_name,
+            school: reg.school,
+            participant_type: "Delegate",
+            merch_size: reg.merch_size ?? null,
+            email: reg.email,
+            role: "participant",
+            is_paid: true,
+            participant_no: null,
+        };
+        const { error } = existing
+            ? await admin.from("profiles").update(fields).eq("id", userId)
+            : await admin
+                  .from("profiles")
+                  .insert({ id: userId, ...fields });
+        if (error) {
+            await undo();
+            return res.status(500).json({
+                error: `Could not create the merch-only account: ${error.message}`,
+            });
+        }
+    } else if (!existing || !existing.participant_no) {
         const fields = {
             full_name: reg.full_name,
             school: reg.school,
@@ -227,6 +251,25 @@ export default async function handler(req, res) {
                 error: `Could not create the participant: ${problem.message}`,
             });
         }
+    } else {
+        const { error } = await admin
+            .from("profiles")
+            .update({
+                full_name: reg.full_name,
+                school: reg.school,
+                participant_type: reg.participant_type,
+                merch_size: reg.merch_size ?? null,
+                email: reg.email,
+                role: "participant",
+                is_paid: true,
+            })
+            .eq("id", userId);
+        if (error) {
+            await undo();
+            return res.status(500).json({
+                error: `Could not update the participant: ${error.message}`,
+            });
+        }
     }
 
     // 6. A fresh activation link (only its hash is stored). It goes to our own page and is used
@@ -249,6 +292,7 @@ export default async function handler(req, res) {
         to: reg.email,
         name: reg.full_name,
         link: activateUrl,
+        merchOnly: reg.registration_option === "merch_only",
     });
     await admin
         .from("registrations")

@@ -1,8 +1,9 @@
-// Vercel serverless function: a delegate or volunteer registers (no sign-in needed).
+// Vercel serverless function: a participant, volunteer, or merch-only student registers.
 // It creates their account with the password they chose, but the account stays inactive
 // (email not confirmed, no profile) until an admin approves the proof of payment.
 // Needs SUPABASE_SERVICE_ROLE_KEY. Safe to call again after a dropped connection.
 import { createClient } from "@supabase/supabase-js";
+import { isMerchSize } from "../src/lib/merch.js";
 
 const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -10,6 +11,7 @@ const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const TYPES = ["Delegate", "Volunteer"];
+const OPTIONS = ["registration_fee", "merch_only"];
 
 export default async function handler(req, res) {
     if (req.method !== "POST")
@@ -31,7 +33,14 @@ export default async function handler(req, res) {
     const school = String(b.school || "")
         .trim()
         .slice(0, 120);
-    const participantType = String(b.participantType || "");
+    const registrationOption = String(b.registrationOption || "");
+    const merchOnly = registrationOption === "merch_only";
+    // Keep this value compatible with existing participant_type constraints;
+    // registration_option is the source of truth for merch-only applications.
+    const participantType = merchOnly
+        ? "Delegate"
+        : String(b.participantType || "");
+    const merchSize = String(b.merchSize || "").trim().toUpperCase();
     const email = String(b.email || "")
         .trim()
         .toLowerCase();
@@ -42,7 +51,9 @@ export default async function handler(req, res) {
         !UUID.test(id) ||
         !name ||
         !school ||
-        !TYPES.includes(participantType) ||
+        !OPTIONS.includes(registrationOption) ||
+        (!merchOnly && !TYPES.includes(participantType)) ||
+        !isMerchSize(merchSize) ||
         email.length > 254 ||
         !EMAIL.test(email) ||
         password.length < 8 ||
@@ -57,12 +68,32 @@ export default async function handler(req, res) {
     });
 
     // 1. The same submission arriving twice (slow network, double tap): report what is saved
-    const { data: same } = await admin
+    const { data: same, error: sameError } = await admin
         .from("registrations")
         .select("status")
         .eq("id", id)
         .maybeSingle();
-    if (same) return res.status(200).json({ ok: true, status: same.status });
+    if (sameError)
+        return res.status(500).json({
+            ok: false,
+            error: "server",
+            message: sameError.message,
+        });
+    if (same?.status === "rejected") {
+        const { error: deleteError } = await admin
+            .from("registrations")
+            .delete()
+            .eq("id", id)
+            .eq("status", "rejected");
+        if (deleteError)
+            return res.status(500).json({
+                ok: false,
+                error: "server",
+                message: deleteError.message,
+            });
+    } else if (same) {
+        return res.status(200).json({ ok: true, status: same.status });
+    }
 
     // 2. Already a real account?
     const { data: account } = await admin
@@ -131,6 +162,8 @@ export default async function handler(req, res) {
             full_name: name,
             school,
             participant_type: participantType,
+            registration_option: registrationOption,
+            merch_size: merchSize,
             email,
             proof_path: proof,
             user_id: userId,

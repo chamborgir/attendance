@@ -13,6 +13,7 @@ import { useAuth } from "../App.jsx";
 import { Modal, Notice } from "../lib/ui.jsx";
 import { compressImage, kb } from "../lib/image.js";
 import { uploadReceipt } from "../lib/register.js";
+import { isMerchSize } from "../lib/merch.js";
 import MerchPicker from "./MerchPicker.jsx";
 
 const LABEL = {
@@ -106,6 +107,12 @@ export default function EditProfile({ open, onClose }) {
 
         const sizeChanged =
             shirt.size && shirt.size !== (info?.merch_size || "");
+        const merchSize = shirt.size.trim().toUpperCase();
+        if (sizeChanged && !isMerchSize(merchSize))
+            return setMsg({
+                kind: "error",
+                text: "Enter a valid size (4XL, 5XL, or larger).",
+            });
         if (!info?.has_merch_proof && shirt.size && !shirt.receipt) {
             return setMsg({
                 kind: "error",
@@ -139,7 +146,7 @@ export default function EditProfile({ open, onClose }) {
                 "submit_profile_changes",
                 {
                     p_name: newName !== profile?.full_name ? newName : null,
-                    p_merch_size: sizeChanged ? shirt.size : null,
+                    p_merch_size: sizeChanged ? merchSize : null,
                     p_merch_proof: merchPath,
                     p_proof: regPath,
                 },
@@ -148,6 +155,8 @@ export default function EditProfile({ open, onClose }) {
                 throw new Error(
                     data?.error === "size_required"
                         ? "Choose your shirt size first."
+                        : data?.error === "invalid"
+                          ? "Enter a valid shirt size and check your uploaded receipts."
                         : data?.error === "no_registration"
                           ? "Your registration could not be found. Please contact the organizers."
                           : "Your changes could not be saved. Check your connection and try again.",

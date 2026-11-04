@@ -1,10 +1,10 @@
 import { supabase } from "../supabase";
 
-const SAVED = "registration"; // { id, email } of the last submitted application
-const DRAFT = "registration-draft"; // { email, id, merchId } so a retry reuses the same ids
-export const BUCKET = "payment-proofs";
-export const MERCH_SIZES = ["XS", "S", "M", "L", "XL", "2XL", "3XL"];
+export { MERCH_SIZES } from "./merch.js";
 
+const SAVED = "registration"; // { id, email, registrationOption }
+const DRAFT = "registration-draft"; // { email, id } so a retry reuses the same id
+export const BUCKET = "payment-proofs";
 const read = (key) => {
     try {
         return JSON.parse(localStorage.getItem(key));
@@ -85,7 +85,7 @@ export async function uploadReceipt(path, blob) {
     });
 }
 
-// proof: { blob, ext } from compressImage. merchSize + merchProof (same shape) are optional and go together.
+// proof: { blob, ext } from compressImage; the one proof and shirt size are saved with the registration.
 // onStep('upload' | 'save') drives the progress text.
 export async function submitRegistration(
     {
@@ -96,7 +96,7 @@ export async function submitRegistration(
         password,
         proof,
         merchSize,
-        merchProof,
+        registrationOption,
     },
     onStep = () => {},
 ) {
@@ -104,14 +104,11 @@ export async function submitRegistration(
     const draft = read(DRAFT);
     const same = draft?.email === cleanEmail && draft?.id;
     const id = same ? draft.id : crypto.randomUUID();
-    const merchId = same && draft.merchId ? draft.merchId : crypto.randomUUID();
-    write(DRAFT, { email: cleanEmail, id, merchId });
+    write(DRAFT, { email: cleanEmail, id });
     const path = `${id}.${proof.ext}`;
-    const merchPath = merchProof ? `${merchId}.${merchProof.ext}` : null;
 
     onStep("upload");
     await uploadReceipt(path, proof.blob);
-    if (merchPath) await uploadReceipt(merchPath, merchProof.blob);
 
     // our server function creates the (inactive) account and saves the application
     onStep("save");
@@ -126,6 +123,8 @@ export async function submitRegistration(
                     name,
                     school,
                     participantType,
+                    registrationOption,
+                    merchSize,
                     email: cleanEmail,
                     password,
                     proof: path,
@@ -146,32 +145,6 @@ export async function submitRegistration(
         throw err;
     });
 
-    // the shirt: saved right after the registration. Tapping the button again repeats only what is missing.
-    if (merchSize && merchPath) {
-        await retry(async () => {
-            let res;
-            try {
-                res = await fetch("/api/merch", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        id,
-                        size: merchSize,
-                        proof: merchPath,
-                    }),
-                });
-            } catch {
-                throw new Error("No connection");
-            }
-            const json = await res.json().catch(() => null);
-            if (res.ok && json?.ok) return json;
-            const err = new Error("Your shirt order could not be saved.");
-            if (res.status < 500 && res.status !== 408 && res.status !== 429)
-                err.fatal = true;
-            throw err;
-        });
-    }
-
-    write(SAVED, { id, email: cleanEmail });
+    write(SAVED, { id, email: cleanEmail, registrationOption });
     return { id, status: result.status };
 }

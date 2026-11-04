@@ -3,6 +3,7 @@
 // Approving a "remove merch receipt" request deletes the receipt image and clears the shirt size,
 // so the participant can send a new one.
 import { createClient } from "@supabase/supabase-js";
+import { isMerchSize } from "../src/lib/merch.js";
 
 const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -70,7 +71,6 @@ async function run(req, res) {
 
     const FILE =
         /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(webp|jpg)$/;
-    const SIZES = ["XS", "S", "M", "L", "XL", "2XL", "3XL"];
     const p = reqRow.payload || {};
     const newFiles = [p.merch_proof_path, p.proof_path].filter(
         (x) => typeof x === "string" && FILE.test(x),
@@ -99,7 +99,7 @@ async function run(req, res) {
             regUpdate.full_name = name;
             profUpdate.full_name = name;
         }
-        if (SIZES.includes(p.merch_size)) {
+        if (isMerchSize(p.merch_size)) {
             regUpdate.merch_size = p.merch_size;
             profUpdate.merch_size = p.merch_size;
         }

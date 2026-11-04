@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import {
     ArrowLeft,
+    ChevronDown,
     ImagePlus,
     LoaderCircle,
     LogIn,
@@ -9,7 +10,7 @@ import {
     X,
 } from "lucide-react";
 import { supabase } from "../supabase";
-import { Notice } from "../lib/ui.jsx";
+import { Modal, Notice } from "../lib/ui.jsx";
 import { SCHOOLS } from "../lib/schools.js";
 import { compressImage, kb } from "../lib/image.js";
 import {
@@ -24,7 +25,7 @@ import MerchPicker from "./MerchPicker.jsx";
 const COPY = {
     register: {
         title: "21st Regional Student Conference Registration",
-        lead: "Attach your proof of payment and choose your shirt size, with its own proof of payment. Once the organizers approve it, we email you a link to activate your account.",
+        lead: "Choose Registration Fee or Merch Only, select a shirt size, and attach one screenshot of the matching payment. Approved orders receive an account activation email.",
     },
     login: { title: "Welcome back", lead: "Sign in to see your QR code." },
     forgot: {
@@ -70,6 +71,16 @@ export default function Auth() {
     const register = mode === "register";
     const forgot = mode === "forgot";
     const [merch, setMerch] = useState({ size: "", receipt: null });
+    const [registrationOption, setRegistrationOption] =
+        useState("registration_fee");
+    const [optionOpen, setOptionOpen] = useState(false);
+
+    const chooseRegistrationOption = (option) => {
+        if (option === registrationOption) return;
+        clearProof();
+        setMsg(null);
+        setRegistrationOption(option);
+    };
 
     const go = (next) => {
         setMode(next);
@@ -111,7 +122,8 @@ export default function Auth() {
             if (
                 !f.name.trim() ||
                 !f.school ||
-                !f.participantType ||
+                (registrationOption === "registration_fee" &&
+                    !f.participantType) ||
                 !f.email.trim() ||
                 !f.password
             ) {
@@ -130,23 +142,21 @@ export default function Auth() {
                     kind: "error",
                     text: "Please choose your shirt size.",
                 });
-            if (!merch.receipt)
-                return setMsg({
-                    kind: "error",
-                    text: "Please attach the proof of payment for your shirt.",
-                });
             setBusy(true);
             try {
                 await submitRegistration(
                     {
                         name: f.name.trim(),
                         school: f.school,
-                        participantType: f.participantType,
+                        participantType:
+                            registrationOption === "merch_only"
+                                ? "Student"
+                                : f.participantType,
+                        registrationOption,
                         email: f.email,
                         password: f.password,
                         proof,
                         merchSize: merch.size,
-                        merchProof: merch.receipt,
                     },
                     setStep,
                 );
@@ -156,9 +166,9 @@ export default function Auth() {
             } catch (err) {
                 setMsg({
                     kind: "error",
-                    text: err.code
-                        ? err.message
-                        : "Could not send your registration. Check your connection and tap the button again. Nothing will be duplicated.",
+                    text:
+                        err.message ||
+                        "Could not send your registration. Check your connection and tap the button again. Nothing will be duplicated.",
                 });
             } finally {
                 setBusy(false);
@@ -248,6 +258,31 @@ export default function Auth() {
             <form className="card" onSubmit={submit}>
                 {register && (
                     <>
+                        <div className="field-group">
+                            <span className="group-label">
+                                Registration option
+                            </span>
+                            <button
+                                type="button"
+                                className="registration-option-trigger"
+                                onClick={() => setOptionOpen(true)}
+                                disabled={busy}
+                            >
+                                <span>
+                                    <strong>
+                                        {registrationOption === "merch_only"
+                                            ? "Merch Only"
+                                            : "Registration Fee"}
+                                    </strong>
+                                    <small>
+                                        {registrationOption === "merch_only"
+                                            ? "Student shirt order; no participant number or QR code"
+                                            : "Conference participation with an included shirt"}
+                                    </small>
+                                </span>
+                                <ChevronDown size={18} aria-hidden="true" />
+                            </button>
+                        </div>
                         <label>
                             Full name
                             <input
@@ -275,20 +310,22 @@ export default function Auth() {
                                 ))}
                             </select>
                         </label>
-                        <label>
-                            Participant
-                            <select
-                                required
-                                value={f.participantType}
-                                onChange={set("participantType")}
-                            >
-                                <option value="" disabled>
-                                    Select one
-                                </option>
-                                <option value="Delegate">Delegate</option>
-                                <option value="Volunteer">Volunteer</option>
-                            </select>
-                        </label>
+                        {registrationOption === "registration_fee" && (
+                            <label>
+                                Participant
+                                <select
+                                    required
+                                    value={f.participantType}
+                                    onChange={set("participantType")}
+                                >
+                                    <option value="" disabled>
+                                        Select one
+                                    </option>
+                                    <option value="Delegate">Delegate</option>
+                                    <option value="Volunteer">Volunteer</option>
+                                </select>
+                            </label>
+                        )}
                     </>
                 )}
                 {!register && emailField}
@@ -298,6 +335,12 @@ export default function Auth() {
                         value={merch}
                         onChange={setMerch}
                         disabled={busy || packing}
+                        showProof={false}
+                        groupLabel={
+                            registrationOption === "merch_only"
+                                ? "Merch Only shirt size"
+                                : "Event shirt (included with registration)"
+                        }
                         onError={(text) => setMsg({ kind: "error", text })}
                     />
                 )}
@@ -305,7 +348,9 @@ export default function Auth() {
                 {register && (
                     <div className="field-group">
                         <span className="group-label">
-                            Proof of payment: registration
+                            {registrationOption === "merch_only"
+                                ? "Proof of payment: merch only"
+                                : "Proof of payment: registration fee (shirt included)"}
                         </span>
                         <input
                             ref={fileRef}
@@ -335,7 +380,9 @@ export default function Auth() {
                                 <span>
                                     {packing
                                         ? "Shrinking your picture"
-                                        : "Attach a screenshot or photo of your receipt"}
+                                        : registrationOption === "merch_only"
+                                          ? "Attach a screenshot of your merch payment"
+                                          : "Attach a screenshot or photo of your registration-fee payment"}
                                 </span>
                             </label>
                         ) : (
@@ -346,6 +393,11 @@ export default function Auth() {
                                 />
                                 <div>
                                     <strong>Ready to send</strong>
+                                    <span className="muted small-text">
+                                        {registrationOption === "merch_only"
+                                            ? "Merch-only payment proof"
+                                            : "Registration-fee payment proof; shirt included"}
+                                    </span>
                                     <span className="muted small-text">
                                         Reduced from {kb(proof.originalSize)} to{" "}
                                         {kb(proof.size)}
@@ -420,6 +472,62 @@ export default function Auth() {
                 </button>
                 {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
             </form>
+
+            <Modal
+                open={register && optionOpen}
+                onClose={() => setOptionOpen(false)}
+                title="Choose registration option"
+                actions={
+                    <button
+                        type="button"
+                        onClick={() => setOptionOpen(false)}
+                    >
+                        Close
+                    </button>
+                }
+            >
+                <fieldset className="registration-options">
+                    <legend>Select one option</legend>
+                    <label className="registration-option">
+                        <input
+                            type="radio"
+                            name="registration-option"
+                            value="registration_fee"
+                            checked={registrationOption === "registration_fee"}
+                            onChange={() => {
+                                chooseRegistrationOption("registration_fee");
+                                setOptionOpen(false);
+                            }}
+                        />
+                        <span>
+                            <strong>Registration Fee</strong>
+                            <small>
+                                Register as a conference participant. The
+                                event shirt is included.
+                            </small>
+                        </span>
+                    </label>
+                    <label className="registration-option">
+                        <input
+                            type="radio"
+                            name="registration-option"
+                            value="merch_only"
+                            checked={registrationOption === "merch_only"}
+                            onChange={() => {
+                                chooseRegistrationOption("merch_only");
+                                setOptionOpen(false);
+                            }}
+                        />
+                        <span>
+                            <strong>Merch Only</strong>
+                            <small>
+                                Order a shirt as a student. No participant
+                                number or QR code.
+                            </small>
+                        </span>
+                    </label>
+                </fieldset>
+            </Modal>
 
             {forgot ? (
                 <p className="center">
