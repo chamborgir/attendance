@@ -95,6 +95,7 @@ export async function submitRegistration(
         email,
         password,
         proof,
+        sizeFeeProof,
         merchSize,
         registrationOption,
     },
@@ -106,9 +107,14 @@ export async function submitRegistration(
     const id = same ? draft.id : crypto.randomUUID();
     write(DRAFT, { email: cleanEmail, id });
     const path = `${id}.${proof.ext}`;
+    const sizeFeeProofPath = sizeFeeProof
+        ? `${id}-size-fee.${sizeFeeProof.ext}`
+        : null;
 
     onStep("upload");
     await uploadReceipt(path, proof.blob);
+    if (sizeFeeProofPath)
+        await uploadReceipt(sizeFeeProofPath, sizeFeeProof.blob);
 
     // our server function creates the (inactive) account and saves the application
     onStep("save");
@@ -128,6 +134,7 @@ export async function submitRegistration(
                     email: cleanEmail,
                     password,
                     proof: path,
+                    sizeFeeProof: sizeFeeProofPath,
                 }),
             });
         } catch {

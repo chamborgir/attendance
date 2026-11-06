@@ -2,12 +2,9 @@
 -- Event attendance schema. Run once in Supabase SQL Editor.
 -- =========================================================
 
-create sequence if not exists participant_seq start 1;
-
 create table if not exists profiles (
   id uuid primary key references auth.users on delete cascade,
-  participant_no text unique not null
-    default ('P-' || lpad(nextval('participant_seq')::text, 4, '0')),
+  participant_no text unique not null,
   full_name text not null,
   email text not null,
   role text not null default 'participant'
@@ -15,6 +12,42 @@ create table if not exists profiles (
   is_paid boolean not null default false,
   created_at timestamptz not null default now()
 );
+
+create or replace function next_participant_no() returns text
+language plpgsql security definer set search_path = public as $$
+declare candidate text;
+begin
+  perform pg_advisory_xact_lock(hashtext('public.profiles.participant_no'));
+
+  if (
+    select count(*)
+    from profiles
+    where participant_no ~ '^P-[0-9]{4}$'
+      and substring(participant_no from 3)::integer between 1 and 9999
+  ) >= 9999 then
+    raise exception 'No four-digit participant numbers are available';
+  end if;
+
+  loop
+    candidate := 'P-' || lpad((floor(random() * 9999)::integer + 1)::text, 4, '0');
+    exit when not exists (
+      select 1 from profiles where participant_no = candidate
+    );
+    if (
+      select count(*)
+      from profiles
+      where participant_no ~ '^P-[0-9]{4}$'
+        and substring(participant_no from 3)::integer between 1 and 9999
+    ) >= 9999 then
+      raise exception 'No four-digit participant numbers are available';
+    end if;
+  end loop;
+
+  return candidate;
+end $$;
+
+alter table profiles
+  alter column participant_no set default next_participant_no();
 
 create table if not exists attendance_logs (
   id bigint generated always as identity primary key,

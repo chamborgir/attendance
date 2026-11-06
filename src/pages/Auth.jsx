@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
     ArrowLeft,
     ChevronDown,
@@ -13,6 +13,7 @@ import { supabase } from "../supabase";
 import { Modal, Notice } from "../lib/ui.jsx";
 import { SCHOOLS } from "../lib/schools.js";
 import { compressImage, kb } from "../lib/image.js";
+import { requiresSizeFeeProof } from "../lib/merch.js";
 import {
     hasAccount,
     markHasAccount,
@@ -25,7 +26,7 @@ import MerchPicker from "./MerchPicker.jsx";
 const COPY = {
     register: {
         title: "21st Regional Student Conference Registration",
-        lead: "Choose Registration Fee or Merch Only, select a shirt size, and attach one screenshot of the matching payment. Approved orders receive an account activation email.",
+        lead: "Choose Registration Fee or Merch Only, select a shirt size, and attach proof of payment. 3XL and above requires a second screenshot for the ₱100 size fee.",
     },
     login: { title: "Welcome back", lead: "Sign in to see your QR code." },
     forgot: {
@@ -63,10 +64,13 @@ export default function Auth() {
     });
     const [proof, setProof] = useState(null); // { blob, ext, size, originalSize, preview }
     const [packing, setPacking] = useState(false);
+    const [sizeFeeProof, setSizeFeeProof] = useState(null);
+    const [sizeFeePacking, setSizeFeePacking] = useState(false);
     const [step, setStep] = useState("");
     const [msg, setMsg] = useState(null);
     const [busy, setBusy] = useState(false);
     const fileRef = useRef(null);
+    const sizeFeeFileRef = useRef(null);
     const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
     const register = mode === "register";
     const forgot = mode === "forgot";
@@ -74,6 +78,8 @@ export default function Auth() {
     const [registrationOption, setRegistrationOption] =
         useState("registration_fee");
     const [optionOpen, setOptionOpen] = useState(false);
+    const [gcashCopied, setGcashCopied] = useState(false);
+    const needsSizeFeeProof = requiresSizeFeeProof(merch.size);
 
     const chooseRegistrationOption = (option) => {
         if (option === registrationOption) return;
@@ -93,6 +99,34 @@ export default function Auth() {
         if (fileRef.current) fileRef.current.value = "";
     };
 
+    const clearSizeFeeProof = () => {
+        if (sizeFeeProof?.preview)
+            URL.revokeObjectURL(sizeFeeProof.preview);
+        setSizeFeeProof(null);
+        if (sizeFeeFileRef.current) sizeFeeFileRef.current.value = "";
+    };
+
+    const copyGcashNumber = async () => {
+        try {
+            await navigator.clipboard.writeText("09156871032");
+            setGcashCopied(true);
+            window.setTimeout(() => setGcashCopied(false), 1800);
+        } catch {
+            setMsg({
+                kind: "error",
+                text: "Could not copy the GCash number. Please copy it manually.",
+            });
+        }
+    };
+
+    useEffect(() => {
+        if (needsSizeFeeProof || !sizeFeeProof) return;
+        if (sizeFeeProof.preview)
+            URL.revokeObjectURL(sizeFeeProof.preview);
+        setSizeFeeProof(null);
+        if (sizeFeeFileRef.current) sizeFeeFileRef.current.value = "";
+    }, [needsSizeFeeProof, sizeFeeProof]);
+
     const pick = async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -111,6 +145,28 @@ export default function Auth() {
             setMsg({ kind: "error", text: err.message });
         } finally {
             setPacking(false);
+        }
+    };
+
+    const pickSizeFeeProof = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setMsg(null);
+        setSizeFeePacking(true);
+        try {
+            const out = await compressImage(file);
+            if (sizeFeeProof?.preview)
+                URL.revokeObjectURL(sizeFeeProof.preview);
+            setSizeFeeProof({
+                ...out,
+                size: out.blob.size,
+                preview: URL.createObjectURL(out.blob),
+            });
+        } catch (err) {
+            clearSizeFeeProof();
+            setMsg({ kind: "error", text: err.message });
+        } finally {
+            setSizeFeePacking(false);
         }
     };
 
@@ -142,6 +198,11 @@ export default function Auth() {
                     kind: "error",
                     text: "Please choose your shirt size.",
                 });
+            if (needsSizeFeeProof && !sizeFeeProof)
+                return setMsg({
+                    kind: "error",
+                    text: "Please attach proof of payment for the ₱100 3XL+ size fee.",
+                });
             setBusy(true);
             try {
                 await submitRegistration(
@@ -156,11 +217,15 @@ export default function Auth() {
                         email: f.email,
                         password: f.password,
                         proof,
+                        sizeFeeProof: needsSizeFeeProof
+                            ? sizeFeeProof
+                            : null,
                         merchSize: merch.size,
                     },
                     setStep,
                 );
                 clearProof();
+                clearSizeFeeProof();
                 setMerch({ size: "", receipt: null });
                 setMode("status");
             } catch (err) {
@@ -238,6 +303,7 @@ export default function Auth() {
     );
 
     const SubmitIcon = forgot ? Mail : register ? Send : LogIn;
+    const uploadingProof = packing || sizeFeePacking;
     const label = busy
         ? step === "upload"
             ? "Uploading proof"
@@ -334,7 +400,7 @@ export default function Auth() {
                     <MerchPicker
                         value={merch}
                         onChange={setMerch}
-                        disabled={busy || packing}
+                        disabled={busy || uploadingProof}
                         showProof={false}
                         groupLabel={
                             registrationOption === "merch_only"
@@ -343,6 +409,92 @@ export default function Auth() {
                         }
                         onError={(text) => setMsg({ kind: "error", text })}
                     />
+                )}
+
+                {register && needsSizeFeeProof && (
+                    <div className="field-group">
+                        <span className="group-label">
+                            ₱100 3XL+ payment · GCash
+                        </span>
+                        <p className="muted small-text">
+                            VINCE HERO AÑANA ·{" "}
+                            <button
+                                type="button"
+                                className="link"
+                                onClick={copyGcashNumber}
+                                aria-label={
+                                    gcashCopied
+                                        ? "GCash number copied"
+                                        : "Copy GCash number 09156871032"
+                                }
+                            >
+                                {gcashCopied ? "Copied!" : "09156871032"}
+                            </button>
+                        </p>
+                        <input
+                            ref={sizeFeeFileRef}
+                            id="size-fee-proof"
+                            className="sr"
+                            type="file"
+                            accept="image/*"
+                            onChange={pickSizeFeeProof}
+                            disabled={busy || sizeFeePacking}
+                        />
+                        {!sizeFeeProof ? (
+                            <label
+                                htmlFor="size-fee-proof"
+                                className={
+                                    "dropzone" +
+                                    (sizeFeePacking ? " busy" : "")
+                                }
+                            >
+                                {sizeFeePacking ? (
+                                    <LoaderCircle
+                                        size={22}
+                                        className="spin"
+                                        aria-hidden="true"
+                                    />
+                                ) : (
+                                    <ImagePlus
+                                        size={22}
+                                        aria-hidden="true"
+                                    />
+                                )}
+                                <span>
+                                    {sizeFeePacking
+                                        ? "Shrinking your picture"
+                                        : "Attach proof of the additional ₱100 payment"}
+                                </span>
+                            </label>
+                        ) : (
+                            <div className="proof-preview">
+                                <img
+                                    src={sizeFeeProof.preview}
+                                    alt="Proof of payment for the 3XL+ size fee"
+                                />
+                                <div>
+                                    <strong>Ready to send</strong>
+                                    <span className="muted small-text">
+                                        3XL+ size fee payment proof
+                                    </span>
+                                    <span className="muted small-text">
+                                        Reduced from{" "}
+                                        {kb(sizeFeeProof.originalSize)} to{" "}
+                                        {kb(sizeFeeProof.size)}
+                                    </span>
+                                </div>
+                                <button
+                                    type="button"
+                                    className="icon-btn"
+                                    onClick={clearSizeFeeProof}
+                                    disabled={busy}
+                                    aria-label="Remove 3XL+ size fee proof"
+                                >
+                                    <X size={18} aria-hidden="true" />
+                                </button>
+                            </div>
+                        )}
+                    </div>
                 )}
 
                 {register && (
@@ -359,7 +511,7 @@ export default function Auth() {
                             type="file"
                             accept="image/*"
                             onChange={pick}
-                            disabled={busy || packing}
+                            disabled={busy || uploadingProof}
                         />
                         {!proof ? (
                             <label
@@ -458,7 +610,10 @@ export default function Auth() {
                         Forgot password?
                     </button>
                 )}
-                <button className="primary" disabled={busy || packing}>
+                <button
+                    className="primary"
+                    disabled={busy || uploadingProof}
+                >
                     {busy ? (
                         <LoaderCircle
                             size={18}

@@ -78,7 +78,7 @@ export async function exportParticipantsXlsx({
         supabase
             .from("registrations")
             .select(
-                "user_id, status, created_at, proof_path, merch_size, merch_proof_path, registration_option",
+                "user_id, status, created_at, proof_path, merch_size, merch_proof_path, size_fee_proof_path, registration_option",
             )
             .order("created_at"),
     );
@@ -91,6 +91,7 @@ export async function exportParticipantsXlsx({
         const r = regByUser.get(p.id);
         if (r?.proof_path) paths.push(r.proof_path);
         if (r?.merch_proof_path) paths.push(r.merch_proof_path);
+        if (r?.size_fee_proof_path) paths.push(r.size_fee_proof_path);
     });
     onProgress("Preparing pictures");
     const urls = await signedUrls(paths);
@@ -114,6 +115,7 @@ export async function exportParticipantsXlsx({
         ["Registered", 20],
         ["Registration / merch-only payment proof", 35],
         ["Shirt proof of payment", 30],
+        ["3XL+ size fee proof of payment", 32],
     ];
     ws.columns = cols.map(([header, width]) => ({ header, width }));
     const IMG_ROW_PT = 118; // row height in points
@@ -138,6 +140,7 @@ export async function exportParticipantsXlsx({
             r?.created_at ? excelDate(r.created_at) : "",
             r?.proof_path ? "" : "None",
             r?.merch_proof_path ? "" : "None",
+            r?.size_fee_proof_path ? "" : "None",
         ]);
     });
     ws.getColumn(9).numFmt = "yyyy-mm-dd hh:mm";
@@ -148,6 +151,8 @@ export async function exportParticipantsXlsx({
             jobs.push({ row: i + 1, col: 9, path: r.proof_path });
         if (r?.merch_proof_path)
             jobs.push({ row: i + 1, col: 10, path: r.merch_proof_path });
+        if (r?.size_fee_proof_path)
+            jobs.push({ row: i + 1, col: 11, path: r.size_fee_proof_path });
     });
     let done = 0;
     await pool(jobs, 6, async (job) => {

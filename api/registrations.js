@@ -220,8 +220,7 @@ export default async function handler(req, res) {
             role: "participant",
             is_paid: true,
         };
-        // Numbers are handed out one after another. If two admins approve at the very same moment and are
-        // offered the same number, the database refuses the second one and we simply ask for the next number.
+        // The database selects a random unused number; retry if concurrent approvals collide.
         let problem = null;
         for (let attempt = 0; attempt < 5; attempt += 1) {
             const { data: number, error: numberError } = await admin.rpc(

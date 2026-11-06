@@ -100,6 +100,7 @@ export default function AdminAttendees({
     const [proofs, setProofs] = useState({
         reg: { state: "loading" },
         merch: { state: "loading" },
+        sizeFee: { state: "loading" },
     });
     const [exportError, setExportError] = useState("");
     const { sort, setSort, toggle, sortRows } = useSort("no");
@@ -193,16 +194,20 @@ export default function AdminAttendees({
         }
     };
 
-    // when a participant is opened, load their registration and the two proof pictures
+    // when a participant is opened, load their registration and payment proofs
     useEffect(() => {
         if (!openId) return undefined;
         let cancelled = false;
         setDetails(null);
-        setProofs({ reg: { state: "loading" }, merch: { state: "loading" } });
+        setProofs({
+            reg: { state: "loading" },
+            merch: { state: "loading" },
+            sizeFee: { state: "loading" },
+        });
         (async () => {
             const { data: reg } = await supabase
                 .from("registrations")
-                .select("proof_path, merch_size, merch_proof_path, registration_option, created_at")
+                .select("proof_path, merch_size, merch_proof_path, size_fee_proof_path, registration_option, created_at")
                 .eq("user_id", openId)
                 .maybeSingle();
             if (cancelled) return;
@@ -216,11 +221,12 @@ export default function AdminAttendees({
                     ? { state: "error" }
                     : { state: "ready", url: data.signedUrl };
             };
-            const [a, b] = await Promise.all([
+            const [a, b, c] = await Promise.all([
                 sign(reg?.proof_path),
                 sign(reg?.merch_proof_path),
+                sign(reg?.size_fee_proof_path),
             ]);
-            if (!cancelled) setProofs({ reg: a, merch: b });
+            if (!cancelled) setProofs({ reg: a, merch: b, sizeFee: c });
         })();
         return () => {
             cancelled = true;
@@ -518,6 +524,13 @@ export default function AdminAttendees({
                                         state={proofs.merch.state}
                                     />
                                 )}
+                            {details?.size_fee_proof_path && (
+                                <Proof
+                                    title="Proof of payment: 3XL+ size fee (₱100)"
+                                    url={proofs.sizeFee.url}
+                                    state={proofs.sizeFee.state}
+                                />
+                            )}
                         </div>
                     </div>
                     {confirmDelete && !deleteError && (

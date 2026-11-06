@@ -20,7 +20,7 @@ import { MoreButton, formatTime, usePaging } from "../lib/table.jsx";
 import { useCachedState } from "../lib/cache.js";
 
 const COLUMNS =
-    "id, full_name, school, participant_type, registration_option, email, proof_path, status, created_at, reviewed_at, email_sent_at, email_error, activated_at, merch_size, merch_proof_path";
+    "id, full_name, school, participant_type, registration_option, email, proof_path, status, created_at, reviewed_at, email_sent_at, email_error, activated_at, merch_size, merch_proof_path, size_fee_proof_path";
 // Supabase returns at most 1000 rows per request, so read in pages.
 async function fetchAll(build) {
     const size = 1000;
@@ -70,6 +70,10 @@ function Review({ reg, onClose, onChanged }) {
     const [merchState, setMerchState] = useState(
         reg.merch_proof_path ? "loading" : "none",
     ); // none | loading | ready | error
+    const [sizeFeeUrl, setSizeFeeUrl] = useState("");
+    const [sizeFeeState, setSizeFeeState] = useState(
+        reg.size_fee_proof_path ? "loading" : "none",
+    );
     const [busy, setBusy] = useState("");
     const [error, setError] = useState("");
     const [result, setResult] = useState(null);
@@ -119,6 +123,29 @@ function Review({ reg, onClose, onChanged }) {
             cancelled = true;
         };
     }, [reg.merch_proof_path]);
+
+    useEffect(() => {
+        if (!reg.size_fee_proof_path) {
+            setSizeFeeState("none");
+            return undefined;
+        }
+        let cancelled = false;
+        setSizeFeeState("loading");
+        supabase.storage
+            .from(BUCKET)
+            .createSignedUrl(reg.size_fee_proof_path, 600)
+            .then(({ data, error: err }) => {
+                if (cancelled) return;
+                if (err || !data?.signedUrl) setSizeFeeState("error");
+                else {
+                    setSizeFeeUrl(data.signedUrl);
+                    setSizeFeeState("ready");
+                }
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [reg.size_fee_proof_path]);
 
     const run = async (action) => {
         setBusy(action);
@@ -387,6 +414,50 @@ function Review({ reg, onClose, onChanged }) {
                                     <a
                                         className="proof-open"
                                         href={merchUrl}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                    >
+                                        <ExternalLink
+                                            size={14}
+                                            aria-hidden="true"
+                                        />
+                                        Open full size
+                                    </a>
+                                </>
+                            )}
+                        </div>
+                    </div>
+                )}
+
+                {reg.size_fee_proof_path && (
+                    <div className="proof-block">
+                        <b>Proof of payment: 3XL+ size fee (₱100)</b>
+                        <div className="proof">
+                            {sizeFeeState === "loading" && (
+                                <span className="muted">
+                                    <LoaderCircle
+                                        size={20}
+                                        className="spin"
+                                        aria-hidden="true"
+                                    />{" "}
+                                    Loading size-fee proof
+                                </span>
+                            )}
+                            {sizeFeeState === "error" && (
+                                <span className="muted">
+                                    <ImageOff size={20} aria-hidden="true" />{" "}
+                                    The size-fee proof could not be loaded
+                                </span>
+                            )}
+                            {sizeFeeState === "ready" && (
+                                <>
+                                    <img
+                                        src={sizeFeeUrl}
+                                        alt={`Proof of the 3XL+ size fee payment from ${reg.full_name}`}
+                                    />
+                                    <a
+                                        className="proof-open"
+                                        href={sizeFeeUrl}
                                         target="_blank"
                                         rel="noreferrer"
                                     >

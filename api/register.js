@@ -3,7 +3,10 @@
 // (email not confirmed, no profile) until an admin approves the proof of payment.
 // Needs SUPABASE_SERVICE_ROLE_KEY. Safe to call again after a dropped connection.
 import { createClient } from "@supabase/supabase-js";
-import { isMerchSize } from "../src/lib/merch.js";
+import {
+    isMerchSize,
+    requiresSizeFeeProof,
+} from "../src/lib/merch.js";
 
 const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -46,6 +49,11 @@ export default async function handler(req, res) {
         .toLowerCase();
     const password = String(b.password || "");
     const proof = String(b.proof || "");
+    const sizeFeeProof = String(b.sizeFeeProof || "");
+    const validSizeFeeProof = [
+        `${id}-size-fee.webp`,
+        `${id}-size-fee.jpg`,
+    ].includes(sizeFeeProof);
 
     if (
         !UUID.test(id) ||
@@ -58,7 +66,10 @@ export default async function handler(req, res) {
         !EMAIL.test(email) ||
         password.length < 8 ||
         password.length > 72 ||
-        !new RegExp(`^${id}\\.(webp|jpg)$`).test(proof)
+        !new RegExp(`^${id}\\.(webp|jpg)$`).test(proof) ||
+        (requiresSizeFeeProof(merchSize) &&
+            !validSizeFeeProof) ||
+        (sizeFeeProof && !validSizeFeeProof)
     ) {
         return res.status(400).json({ ok: false, error: "invalid" });
     }
@@ -166,6 +177,7 @@ export default async function handler(req, res) {
             merch_size: merchSize,
             email,
             proof_path: proof,
+            size_fee_proof_path: sizeFeeProof || null,
             user_id: userId,
         });
     if (insertError) {
