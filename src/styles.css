@@ -498,6 +498,8 @@ button.more { width: 100%; margin-top: .75rem; }
 .small-text { font-size: .82rem; }
 .password-hint { display: none; }
 input[type="password"]:focus + .password-hint { display: block; }
+.email-hint { display: none; }
+input[type="email"]:focus + .email-hint { display: block; }
 .request .actions { display: flex; gap: .5rem; flex-wrap: wrap; }
 .empty-state {
   display: grid; justify-items: center; gap: .25rem; padding: 2rem 1rem; text-align: center;

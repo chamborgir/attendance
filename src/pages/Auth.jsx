@@ -295,6 +295,11 @@ export default function Auth() {
                 autoComplete="email"
                 maxLength={254}
             />
+            {register && (
+                <span className="muted small-text email-hint">
+                    Double-check your email address.
+                </span>
+            )}
         </label>
     );
 
