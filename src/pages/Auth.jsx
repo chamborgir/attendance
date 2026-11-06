@@ -26,12 +26,12 @@ import MerchPicker from "./MerchPicker.jsx";
 const COPY = {
     register: {
         title: "21st Regional Student Conference Registration",
-        lead: "Choose Registration Fee or Merch Only, select a shirt size, and attach proof of payment. 3XL and above requires a second screenshot for the ₱100 size fee.",
+        lead: "Submit your details for admin review. If approved, you’ll receive an email to activate your account.",
     },
     login: { title: "Welcome back", lead: "Sign in to see your QR code." },
     forgot: {
         title: "Forgot your password?",
-        lead: "Send a request to the organizers. Once they approve it, a link to choose a new password is emailed to you.",
+        lead: "Send a request to the admins. Once they approve it, a link to choose a new password is emailed to you.",
     },
 };
 
@@ -100,8 +100,7 @@ export default function Auth() {
     };
 
     const clearSizeFeeProof = () => {
-        if (sizeFeeProof?.preview)
-            URL.revokeObjectURL(sizeFeeProof.preview);
+        if (sizeFeeProof?.preview) URL.revokeObjectURL(sizeFeeProof.preview);
         setSizeFeeProof(null);
         if (sizeFeeFileRef.current) sizeFeeFileRef.current.value = "";
     };
@@ -121,8 +120,7 @@ export default function Auth() {
 
     useEffect(() => {
         if (needsSizeFeeProof || !sizeFeeProof) return;
-        if (sizeFeeProof.preview)
-            URL.revokeObjectURL(sizeFeeProof.preview);
+        if (sizeFeeProof.preview) URL.revokeObjectURL(sizeFeeProof.preview);
         setSizeFeeProof(null);
         if (sizeFeeFileRef.current) sizeFeeFileRef.current.value = "";
     }, [needsSizeFeeProof, sizeFeeProof]);
@@ -217,9 +215,7 @@ export default function Auth() {
                         email: f.email,
                         password: f.password,
                         proof,
-                        sizeFeeProof: needsSizeFeeProof
-                            ? sizeFeeProof
-                            : null,
+                        sizeFeeProof: needsSizeFeeProof ? sizeFeeProof : null,
                         merchSize: merch.size,
                     },
                     setStep,
@@ -444,8 +440,7 @@ export default function Auth() {
                             <label
                                 htmlFor="size-fee-proof"
                                 className={
-                                    "dropzone" +
-                                    (sizeFeePacking ? " busy" : "")
+                                    "dropzone" + (sizeFeePacking ? " busy" : "")
                                 }
                             >
                                 {sizeFeePacking ? (
@@ -455,10 +450,7 @@ export default function Auth() {
                                         aria-hidden="true"
                                     />
                                 ) : (
-                                    <ImagePlus
-                                        size={22}
-                                        aria-hidden="true"
-                                    />
+                                    <ImagePlus size={22} aria-hidden="true" />
                                 )}
                                 <span>
                                     {sizeFeePacking
@@ -583,9 +575,8 @@ export default function Auth() {
                             onChange={set("password")}
                             autoComplete="new-password"
                         />
-                        <span className="muted small-text">
-                            At least 8 characters. You will use it to sign in
-                            after your registration is approved.
+                        <span className="muted small-text password-hint">
+                            At least 8 characters.
                         </span>
                     </label>
                 )}
@@ -610,10 +601,7 @@ export default function Auth() {
                         Forgot password?
                     </button>
                 )}
-                <button
-                    className="primary"
-                    disabled={busy || uploadingProof}
-                >
+                <button className="primary" disabled={busy || uploadingProof}>
                     {busy ? (
                         <LoaderCircle
                             size={18}
@@ -633,10 +621,7 @@ export default function Auth() {
                 onClose={() => setOptionOpen(false)}
                 title="Choose registration option"
                 actions={
-                    <button
-                        type="button"
-                        onClick={() => setOptionOpen(false)}
-                    >
+                    <button type="button" onClick={() => setOptionOpen(false)}>
                         Close
                     </button>
                 }
@@ -657,8 +642,8 @@ export default function Auth() {
                         <span>
                             <strong>Registration Fee</strong>
                             <small>
-                                Register as a conference participant. The
-                                event shirt is included.
+                                Register as a conference participant. The event
+                                shirt is included.
                             </small>
                         </span>
                     </label>
