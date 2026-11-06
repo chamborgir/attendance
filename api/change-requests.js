@@ -72,9 +72,11 @@ async function run(req, res) {
     const FILE =
         /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(webp|jpg)$/;
     const p = reqRow.payload || {};
-    const newFiles = [p.merch_proof_path, p.proof_path].filter(
-        (x) => typeof x === "string" && FILE.test(x),
-    );
+    const newFiles = [
+        p.merch_proof_path,
+        p.proof_path,
+        p.size_fee_proof_path,
+    ].filter((x) => typeof x === "string" && FILE.test(x));
 
     // a participant's profile changes: apply them all, or (when declined) throw away the pictures they uploaded
     if (reqRow.kind === "profile_change") {
@@ -88,7 +90,9 @@ async function run(req, res) {
         }
         const { data: reg } = await admin
             .from("registrations")
-            .select("id, proof_path, merch_proof_path")
+            .select(
+                "id, proof_path, merch_proof_path, size_fee_proof_path",
+            )
             .eq("user_id", reqRow.user_id)
             .maybeSingle();
         const regUpdate = {};
@@ -110,6 +114,11 @@ async function run(req, res) {
         if (FILE.test(p.proof_path || "")) {
             regUpdate.proof_path = p.proof_path;
             if (reg?.proof_path) oldFiles.push(reg.proof_path);
+        }
+        if (FILE.test(p.size_fee_proof_path || "")) {
+            regUpdate.size_fee_proof_path = p.size_fee_proof_path;
+            if (reg?.size_fee_proof_path)
+                oldFiles.push(reg.size_fee_proof_path);
         }
 
         let failure = null;

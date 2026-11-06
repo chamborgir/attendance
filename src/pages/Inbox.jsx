@@ -28,6 +28,7 @@ const FIELD = {
     merch_size: "Shirt size",
     merch_proof_path: "Shirt receipt",
     proof_path: "Registration receipt",
+    size_fee_proof_path: "3XL+ size-fee proof",
 };
 
 // one receipt picture, from a short-lived link
@@ -93,7 +94,9 @@ function ChangeReview({ req, onClose, onDecide, busy }) {
         let off = false;
         supabase
             .from("registrations")
-            .select("proof_path, merch_size, merch_proof_path")
+            .select(
+                "proof_path, merch_size, merch_proof_path, size_fee_proof_path",
+            )
             .eq("user_id", req.user_id)
             .maybeSingle()
             .then(({ data }) => {
@@ -184,6 +187,18 @@ function ChangeReview({ req, onClose, onDecide, busy }) {
                         <Pic
                             title="Shirt receipt: new"
                             path={p.merch_proof_path}
+                        />
+                    </div>
+                )}
+                {p.size_fee_proof_path && (
+                    <div className="proofs-grid">
+                        <Pic
+                            title="3XL+ size-fee proof: on file now"
+                            path={current?.size_fee_proof_path}
+                        />
+                        <Pic
+                            title="3XL+ size-fee proof: new"
+                            path={p.size_fee_proof_path}
                         />
                     </div>
                 )}
@@ -364,9 +379,9 @@ export default function Inbox() {
         <div className="page narrow-wide">
             <h1>Admin Inbox</h1>
             <p className="muted">
-                Participants, volunteers and admins who tapped "Forgot password"
-                appear here. Approving emails them a link to choose a new
-                password.
+                Participants, volunteers and admins who tapped "Forgot
+                password", or edits their profile, or create requests appear
+                here. Approving emails them a link to choose a new password.
             </p>
 
             {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}

@@ -36,11 +36,14 @@ ALTER TABLE public.profiles
         OR merch_size ~ '^([4-9]|[1-9][0-9]+)XL$'
     );
 
+DROP FUNCTION IF EXISTS public.submit_profile_changes(text, text, text, text);
+
 CREATE OR REPLACE FUNCTION public.submit_profile_changes(
     p_name text,
     p_merch_size text,
     p_merch_proof text,
-    p_proof text
+    p_proof text,
+    p_size_fee_proof text
 )
 RETURNS json
 LANGUAGE plpgsql
@@ -69,7 +72,8 @@ BEGIN
            AND v_size !~ '^(XS|S|M|L|XL|2XL|3XL|([4-9]|[1-9][0-9]+)XL)$'
        )
        OR (p_merch_proof IS NOT NULL AND p_merch_proof !~ v_file)
-       OR (p_proof IS NOT NULL AND p_proof !~ v_file) THEN
+       OR (p_proof IS NOT NULL AND p_proof !~ v_file)
+       OR (p_size_fee_proof IS NOT NULL AND p_size_fee_proof !~ v_file) THEN
         RETURN json_build_object('ok', false, 'error', 'invalid');
     END IF;
 
@@ -77,6 +81,22 @@ BEGIN
     SELECT * INTO r FROM registrations WHERE user_id = auth.uid();
     IF NOT FOUND THEN
         RETURN json_build_object('ok', false, 'error', 'no_registration');
+    END IF;
+
+    IF v_size IS NOT NULL
+       AND v_size IS DISTINCT FROM r.merch_size
+       AND v_size ~ '^(3XL|([4-9]|[1-9][0-9]+)XL)$'
+       AND p_size_fee_proof IS NULL THEN
+        RETURN json_build_object('ok', false, 'error', 'size_fee_proof_required');
+    END IF;
+
+    IF p_size_fee_proof IS NOT NULL
+       AND (
+           v_size IS NULL
+           OR v_size IS NOT DISTINCT FROM r.merch_size
+           OR v_size !~ '^(3XL|([4-9]|[1-9][0-9]+)XL)$'
+       ) THEN
+        RETURN json_build_object('ok', false, 'error', 'invalid');
     END IF;
 
     IF v_name IS NOT NULL AND v_name <> pr.full_name THEN
@@ -107,6 +127,20 @@ BEGIN
         END IF;
     END IF;
 
+    IF p_size_fee_proof IS NOT NULL THEN
+        IF r.merch_size IS NULL THEN
+            UPDATE registrations
+            SET size_fee_proof_path = p_size_fee_proof
+            WHERE id = r.id;
+            applied := applied || 'size_fee_proof_path';
+        ELSE
+            pend := pend || jsonb_build_object(
+                'size_fee_proof_path',
+                p_size_fee_proof
+            );
+        END IF;
+    END IF;
+
     IF p_proof IS NOT NULL THEN
         pend := pend || jsonb_build_object('proof_path', p_proof);
     END IF;
@@ -126,4 +160,25 @@ BEGIN
         'requested', array(SELECT jsonb_object_keys(pend))
     );
 END
+$function$;
+
+-- Keep older clients working; 3XL+ changes without the new receipt are rejected.
+CREATE OR REPLACE FUNCTION public.submit_profile_changes(
+    p_name text,
+    p_merch_size text,
+    p_merch_proof text,
+    p_proof text
+)
+RETURNS json
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $function$
+    SELECT public.submit_profile_changes(
+        p_name,
+        p_merch_size,
+        p_merch_proof,
+        p_proof,
+        NULL
+    );
 $function$;

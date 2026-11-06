@@ -39,8 +39,29 @@ export default function Scanner() {
     const [manual, setManual] = useState("");
     const [result, setResult] = useState(null);
     const [settingsOpen, setSettingsOpen] = useState(false);
+    const [scanFlash, setScanFlash] = useState("");
     const phone = useMediaQuery("(max-width: 720px)");
     const last = useRef({ no: "", at: 0 });
+    const flashTimer = useRef(null);
+    const flash = (ok) => {
+        const state = ok ? "ok" : "error";
+        setScanFlash(state);
+        if (flashTimer.current) clearTimeout(flashTimer.current);
+        flashTimer.current = setTimeout(() => {
+            setScanFlash(`${state}-fading`);
+            flashTimer.current = setTimeout(() => {
+                setScanFlash("");
+                flashTimer.current = null;
+            }, 1500);
+        }, 5000);
+    };
+
+    useEffect(
+        () => () => {
+            if (flashTimer.current) clearTimeout(flashTimer.current);
+        },
+        [],
+    );
 
     const loadSettings = useCallback(async () => {
         const { data, error } = await supabase
@@ -127,7 +148,8 @@ export default function Scanner() {
                 error: "No connection. This scan was not recorded, please scan again.",
             };
         }
-        setResult({ ...out, stamp: Date.now() }); // a new stamp replays the green flash on every scan
+        setResult({ ...out, stamp: Date.now() });
+        flash(!!out?.ok);
         if (out?.ok) {
             try {
                 navigator.vibrate?.(80);
@@ -147,6 +169,7 @@ export default function Scanner() {
                 error: "Scan settings are not loaded yet. Check the connection, then scan again.",
                 stamp: Date.now(),
             });
+            flash(false);
             loadSettings();
             return;
         }
@@ -160,7 +183,7 @@ export default function Scanner() {
     };
 
     return (
-        <div className="page narrow">
+        <div className={`page narrow${scanFlash ? ` scan-flash-${scanFlash}` : ""}`}>
             <h1>Scan</h1>
 
             <div className="setting">

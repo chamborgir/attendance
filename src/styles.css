@@ -388,6 +388,23 @@ button.link svg { vertical-align: -3px; margin-right: .25rem; }
 
 .camera { position: relative; overflow: hidden; border-radius: var(--r-lg); background: #1a0f38; box-shadow: var(--shadow); }
 .camera::after { content: ""; position: absolute; inset: 16%; border: 2px solid rgba(255, 255, 255, .85); border-radius: 18px; pointer-events: none; }
+.shell { position: relative; isolation: isolate; }
+.shell::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  opacity: 0;
+}
+.shell:has(.scan-flash-ok)::before,
+.shell:has(.scan-flash-ok-fading)::before {
+  background: #15803d; opacity: .75;
+}
+.shell:has(.scan-flash-error)::before,
+.shell:has(.scan-flash-error-fading)::before {
+  background: #dc2626; opacity: .5;
+}
+.shell:has(.scan-flash-ok-fading)::before,
+.shell:has(.scan-flash-error-fading)::before {
+  opacity: 0; transition: opacity 1.5s ease;
+}
 .result {
   display: flex; align-items: center; gap: .9rem; margin: .75rem 0; padding: 1rem 1.1rem;
   min-height: 4.75rem; border-radius: var(--r); background: var(--card); border: 1px solid var(--line); color: var(--gray);
@@ -829,8 +846,24 @@ input[type=file] { height: auto; padding: .6rem .8rem; }
 .notice.error { color: var(--warn); border-color: var(--warn); background: var(--warn-soft); }
 .notice.error svg { color: var(--warn); }
 .notice.ok { color: var(--ok); background: var(--ok-soft); }
-.result.bad { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); box-shadow: none; }
+.result.bad {
+  border: 2px solid var(--warn); background: var(--warn-soft); color: var(--warn);
+  box-shadow: none;
+  transition: background-color 1.5s ease, border-color 1.5s ease, color 1.5s ease, box-shadow 1.5s ease;
+}
 .result.bad strong, .result.bad svg { color: var(--warn); }
+.scan-flash-error .result.bad {
+  background: var(--warn); border-color: var(--warn); color: var(--on-warn);
+  box-shadow: 0 0 0 3px var(--warn-soft), 0 8px 24px rgba(220, 38, 38, .24);
+}
+.scan-flash-error .result.bad strong,
+.scan-flash-error .result.bad svg { color: var(--on-warn); }
+.scan-flash-error-fading .result.bad {
+  background: var(--warn-soft); border-color: var(--warn); color: var(--warn);
+  box-shadow: none;
+}
+.scan-flash-error-fading .result.bad strong,
+.scan-flash-error-fading .result.bad svg { color: var(--warn); }
 .warn-text, .warn-zone, .danger-text, .danger-zone { color: var(--danger); font-weight: 500; }
 p.warn-text, p.danger-text { margin: .25rem 0 0; padding: .65rem .8rem; border: 1px solid var(--danger); border-radius: var(--r-sm); background: var(--danger-soft); font-size: .9rem; }
 
@@ -853,7 +886,16 @@ dialog:has(.ok-zone) .dialog-actions > button:last-child {
 button.ok:hover:not(:disabled), button.primary.ok:hover:not(:disabled),
 dialog:has(.ok-zone) .dialog-actions > button:last-child:hover:not(:disabled) { background: linear-gradient(135deg, #34d36f, #16a34a); border-color: transparent; }
 .ok-zone { color: var(--ok); font-weight: 500; }
-.result.ok { background: var(--ok); border-color: transparent; color: var(--on-ok); }
+.result.ok {
+  background: var(--ok-soft); border-color: var(--ok); color: var(--ok);
+  transition: background-color 1.5s ease, border-color 1.5s ease, color 1.5s ease, box-shadow 1.5s ease;
+}
+.scan-flash-ok .result.ok {
+  background: var(--ok); border-color: var(--ok); color: var(--on-ok);
+  box-shadow: 0 0 0 3px var(--ok-soft), 0 8px 24px rgba(22, 163, 74, .24);
+}
+.scan-flash-ok .result.ok strong,
+.scan-flash-ok .result.ok svg { color: var(--on-ok); }
 .status-ic.approved, .badge.solid { background: var(--ok); color: var(--on-ok); }
 .badge.outline { background: var(--danger-soft); box-shadow: inset 0 0 0 1px var(--danger); color: var(--danger); }
 
