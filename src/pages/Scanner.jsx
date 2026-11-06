@@ -52,8 +52,8 @@ export default function Scanner() {
             flashTimer.current = setTimeout(() => {
                 setScanFlash("");
                 flashTimer.current = null;
-            }, 1500);
-        }, 5000);
+            }, 250);
+        }, 1500);
     };
 
     useEffect(
@@ -183,7 +183,9 @@ export default function Scanner() {
     };
 
     return (
-        <div className={`page narrow${scanFlash ? ` scan-flash-${scanFlash}` : ""}`}>
+        <div
+            className={`page narrow${scanFlash ? ` scan-flash-${scanFlash}` : ""}`}
+        >
             <h1>Scan</h1>
 
             <div className="setting">

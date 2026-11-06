@@ -403,7 +403,7 @@ button.link svg { vertical-align: -3px; margin-right: .25rem; }
 }
 .shell:has(.scan-flash-ok-fading)::before,
 .shell:has(.scan-flash-error-fading)::before {
-  opacity: 0; transition: opacity 1.5s ease;
+  opacity: 0; transition: opacity .5s ease;
 }
 .result {
   display: flex; align-items: center; gap: .9rem; margin: .75rem 0; padding: 1rem 1.1rem;
