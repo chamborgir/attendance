@@ -47,6 +47,7 @@ export default function Admin() {
     const [filters, setFilters] = useState(DEFAULT_FILTERS);
     const [live, setLive] = useState(false);
     const [error, setError] = useState("");
+    const [exportError, setExportError] = useState("");
 
     const load = useCallback(async () => {
         try {
@@ -240,7 +241,9 @@ export default function Admin() {
                 ))}
             </div>
 
-            {tab === "attendees" && (
+            {exportError && <Notice kind="error">{exportError}</Notice>}
+
+            <div hidden={tab !== "attendees"}>
                 <AdminAttendees
                     people={people}
                     logs={logs}
@@ -253,8 +256,9 @@ export default function Admin() {
                             prev.filter((l) => l.participant_id !== id),
                         );
                     }}
+                    onExportError={setExportError}
                 />
-            )}
+            </div>
             {tab === "log" && (
                 <AdminLog
                     logs={logs}

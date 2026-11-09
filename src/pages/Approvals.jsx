@@ -18,9 +18,31 @@ import { BUCKET } from "../lib/register.js";
 import { Modal, Notice, SearchInput, Segmented } from "../lib/ui.jsx";
 import { MoreButton, formatTime, usePaging } from "../lib/table.jsx";
 import { useCachedState } from "../lib/cache.js";
+import { merchTotal } from "../lib/merch.js";
 
 const COLUMNS =
-    "id, full_name, school, participant_type, registration_option, email, proof_path, status, created_at, reviewed_at, email_sent_at, email_error, activated_at, merch_size, merch_proof_path, size_fee_proof_path";
+    "id, full_name, school, participant_type, registration_option, email, proof_path, status, created_at, reviewed_at, email_sent_at, email_error, activated_at, merch_items, merch_size, merch_proof_path, size_fee_proof_path";
+
+const merchItemsFor = (reg) =>
+    reg.merch_items ||
+    (reg.registration_option === "merch_only"
+        ? reg.merch_size
+            ? ["shirt"]
+            : []
+        : ["shirt", "lanyard"]);
+
+const merchLabel = (items) =>
+    items
+        .map((item) => item[0].toUpperCase() + item.slice(1))
+        .join(" + ");
+
+const merchSummary = (reg) => {
+    const items = merchItemsFor(reg);
+    if (reg.registration_option !== "merch_only") return "";
+    return items.length
+        ? `${merchLabel(items)} · ₱${merchTotal(items, reg.merch_size)}`
+        : "No merch selected";
+};
 // Supabase returns at most 1000 rows per request, so read in pages.
 async function fetchAll(build) {
     const size = 1000;
@@ -317,6 +339,36 @@ function Review({ reg, onClose, onChanged }) {
                         <dt>Shirt size</dt>
                         <dd>{reg.merch_size || "No shirt ordered"}</dd>
                     </div>
+                    {reg.registration_option === "merch_only" && (
+                        <>
+                            <div>
+                                <dt>Merch order</dt>
+                                <dd>{merchLabel(merchItemsFor(reg)) || "None"}</dd>
+                            </div>
+                            <div>
+                                <dt>Amount due</dt>
+                                <dd>
+                                    <strong>
+                                        ₱
+                                        {merchTotal(
+                                            merchItemsFor(reg),
+                                            reg.merch_size,
+                                        )}
+                                    </strong>
+                                    {reg.merch_size &&
+                                        Number.parseInt(
+                                            reg.merch_size,
+                                            10,
+                                        ) >= 3 && (
+                                            <span className="muted small-text">
+                                                {" "}
+                                                (includes ₱100 3XL+ fee)
+                                            </span>
+                                        )}
+                                </dd>
+                            </div>
+                        </>
+                    )}
                     <div>
                         <dt>Sent</dt>
                         <dd>{formatTime(reg.created_at)}</dd>
@@ -663,6 +715,11 @@ export default function Approvals() {
                                         .filter(Boolean)
                                         .join(" · ")}
                                 </span>{" "}
+                                {r.registration_option === "merch_only" && (
+                                    <span className="muted small-text">
+                                        {merchSummary(r)}
+                                    </span>
+                                )}{" "}
                                 <span className="muted small-text">
                                     {r.email} · {formatTime(r.created_at)}
                                 </span>

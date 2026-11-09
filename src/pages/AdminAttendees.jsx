@@ -1,8 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import {
+    useCallback,
+    useContext,
+    useEffect,
+    useMemo,
+    useState,
+} from "react";
 import {
     BadgeCheck,
     CircleDashed,
-    FileSpreadsheet,
     ImageOff,
     LoaderCircle,
     Trash2,
@@ -24,6 +29,7 @@ import { callApi } from "../lib/api.js";
 import { supabase } from "../supabase";
 import { BUCKET } from "../lib/register.js";
 import { exportParticipantsXlsx } from "../lib/exportParticipants.js";
+import { AdminExportContext } from "../lib/adminExport.jsx";
 
 const GETTERS = {
     no: (p) => (p.merch_only ? "N/A" : p.participant_no),
@@ -87,6 +93,7 @@ export default function AdminAttendees({
     setFilters,
     onTogglePaid,
     onDeleted,
+    onExportError,
 }) {
     const [q, setQ] = useState("");
     const [show, setShow] = useState("all"); // all | recorded | missing
@@ -102,7 +109,7 @@ export default function AdminAttendees({
         merch: { state: "loading" },
         sizeFee: { state: "loading" },
     });
-    const [exportError, setExportError] = useState("");
+    const registerExport = useContext(AdminExportContext);
     const { sort, setSort, toggle, sortRows } = useSort("no");
     const { rowProps } = useExpandable();
 
@@ -175,9 +182,9 @@ export default function AdminAttendees({
 
     // exports the people the current search and filters show, with every detail and the proof pictures,
     // and the attendance records (matching the day / session / time in-out filters) on a second sheet
-    const exportExcel = async () => {
+    const exportExcel = useCallback(async () => {
         setExporting("Starting");
-        setExportError("");
+        onExportError("");
         try {
             await exportParticipantsXlsx({
                 people: rows,
@@ -186,13 +193,18 @@ export default function AdminAttendees({
                 onProgress: setExporting,
             });
         } catch (err) {
-            setExportError(
+            onExportError(
                 err?.message || "The Excel file could not be created.",
             );
         } finally {
             setExporting("");
         }
-    };
+    }, [rows, logs, filters, people, onExportError]);
+
+    useEffect(() => {
+        registerExport({ onExport: exportExcel, exporting: !!exporting });
+        return () => registerExport(null);
+    }, [registerExport, exportExcel, exporting]);
 
     // when a participant is opened, load their registration and payment proofs
     useEffect(() => {
@@ -207,7 +219,7 @@ export default function AdminAttendees({
         (async () => {
             const { data: reg } = await supabase
                 .from("registrations")
-                .select("proof_path, merch_size, merch_proof_path, size_fee_proof_path, registration_option, created_at")
+                .select("proof_path, merch_items, merch_size, merch_proof_path, size_fee_proof_path, registration_option, created_at")
                 .eq("user_id", openId)
                 .maybeSingle();
             if (cancelled) return;
@@ -277,25 +289,7 @@ export default function AdminAttendees({
                 <p className="muted count">
                     Showing {rows.length} of {people.length}
                 </p>
-                <button
-                    className="small"
-                    onClick={exportExcel}
-                    disabled={!!exporting}
-                >
-                    {exporting ? (
-                        <LoaderCircle
-                            size={16}
-                            className="spin"
-                            aria-hidden="true"
-                        />
-                    ) : (
-                        <FileSpreadsheet size={16} aria-hidden="true" />
-                    )}
-                    {exporting ? `${exporting}…` : "Export Excel"}
-                </button>
             </div>
-
-            {exportError && <Notice kind="error">{exportError}</Notice>}
 
             <div className="scroll">
                 <table className="table-cards">
@@ -483,6 +477,27 @@ export default function AdminAttendees({
                             <div>
                                 <dt>Email</dt>
                                 <dd>{open.email}</dd>
+                            </div>
+                            <div>
+                                <dt>Merch order</dt>
+                                <dd>
+                                    {details === null
+                                        ? "…"
+                                        : (details.merch_items ||
+                                              (details.registration_option ===
+                                              "merch_only"
+                                                  ? details.merch_size
+                                                      ? ["shirt"]
+                                                      : []
+                                                  : ["shirt", "lanyard"])
+                                          )
+                                              .map(
+                                                  (item) =>
+                                                      item[0].toUpperCase() +
+                                                      item.slice(1),
+                                              )
+                                              .join(", ") || "No merch selected"}
+                                </dd>
                             </div>
                             <div>
                                 <dt>Shirt size</dt>

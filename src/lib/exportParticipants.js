@@ -1,6 +1,7 @@
 import { supabase } from "../supabase";
 import { BUCKET } from "./register.js";
 import { cap, excelDate } from "./table.jsx";
+import { merchTotal } from "./merch.js";
 
 // Sheet 1: every detail of each participant, with the proof of payment pictures for the registration and the shirt.
 // Sheet 2: the attendance records.
@@ -78,7 +79,7 @@ export async function exportParticipantsXlsx({
         supabase
             .from("registrations")
             .select(
-                "user_id, status, created_at, proof_path, merch_size, merch_proof_path, size_fee_proof_path, registration_option",
+                "user_id, status, created_at, proof_path, merch_items, merch_size, merch_proof_path, size_fee_proof_path, registration_option",
             )
             .order("created_at"),
     );
@@ -110,6 +111,8 @@ export async function exportParticipantsXlsx({
         ["Participant", 14],
         ["Email", 32],
         ["Paid", 8],
+        ["Merch items", 20],
+        ["Merch total (₱)", 16],
         ["Shirt size", 11],
         ["Registration option", 19],
         ["Registered", 20],
@@ -133,6 +136,22 @@ export async function exportParticipantsXlsx({
                 : p.participant_type ?? "",
             p.email ?? "",
             p.is_paid ? "Yes" : "No",
+            (r?.merch_items ||
+                (r?.registration_option === "merch_only"
+                    ? r?.merch_size
+                        ? ["shirt"]
+                        : []
+                    : ["shirt", "lanyard"])
+            )
+                .map((item) => item[0].toUpperCase() + item.slice(1))
+                .join(", "),
+            r?.registration_option === "merch_only"
+                ? merchTotal(
+                      r.merch_items ||
+                          (r.merch_size ? ["shirt"] : []),
+                      r.merch_size,
+                  )
+                : "",
             r?.merch_size || p.merch_size || "",
             r?.registration_option === "merch_only"
                 ? "Merch Only"
@@ -143,16 +162,16 @@ export async function exportParticipantsXlsx({
             r?.size_fee_proof_path ? "" : "None",
         ]);
     });
-    ws.getColumn(9).numFmt = "yyyy-mm-dd hh:mm";
+    ws.getColumn(11).numFmt = "yyyy-mm-dd hh:mm";
 
     const jobs = [];
     rows.forEach(({ r }, i) => {
         if (r?.proof_path)
-            jobs.push({ row: i + 1, col: 9, path: r.proof_path });
+            jobs.push({ row: i + 1, col: 11, path: r.proof_path });
         if (r?.merch_proof_path)
-            jobs.push({ row: i + 1, col: 10, path: r.merch_proof_path });
+            jobs.push({ row: i + 1, col: 12, path: r.merch_proof_path });
         if (r?.size_fee_proof_path)
-            jobs.push({ row: i + 1, col: 11, path: r.size_fee_proof_path });
+            jobs.push({ row: i + 1, col: 13, path: r.size_fee_proof_path });
     });
     let done = 0;
     await pool(jobs, 6, async (job) => {

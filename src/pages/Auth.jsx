@@ -13,7 +13,11 @@ import { supabase } from "../supabase";
 import { Modal, Notice } from "../lib/ui.jsx";
 import { SCHOOLS } from "../lib/schools.js";
 import { compressImage, kb } from "../lib/image.js";
-import { requiresSizeFeeProof } from "../lib/merch.js";
+import {
+    MERCH_ITEMS,
+    merchTotal,
+    requiresSizeFeeProof,
+} from "../lib/merch.js";
 import {
     hasAccount,
     markHasAccount,
@@ -75,6 +79,7 @@ export default function Auth() {
     const register = mode === "register";
     const forgot = mode === "forgot";
     const [merch, setMerch] = useState({ size: "", receipt: null });
+    const [merchItems, setMerchItems] = useState([]);
     const [registrationOption, setRegistrationOption] =
         useState("registration_fee");
     const [optionOpen, setOptionOpen] = useState(false);
@@ -84,8 +89,22 @@ export default function Auth() {
     const chooseRegistrationOption = (option) => {
         if (option === registrationOption) return;
         clearProof();
+        clearSizeFeeProof();
+        setMerch({ size: "", receipt: null });
+        setMerchItems([]);
         setMsg(null);
         setRegistrationOption(option);
+    };
+
+    const toggleMerchItem = (item) => {
+        setMerchItems((current) =>
+            MERCH_ITEMS.filter((value) =>
+                current.includes(value) ? value !== item : value === item,
+            ),
+        );
+        if (item === "shirt" && merchItems.includes("shirt")) {
+            setMerch((current) => ({ ...current, size: "" }));
+        }
     };
 
     const go = (next) => {
@@ -186,20 +205,30 @@ export default function Auth() {
                     text: "Please fill in every field.",
                 });
             }
-            if (!proof)
+            const selectedMerch =
+                registrationOption === "merch_only"
+                    ? merchItems
+                    : ["shirt", "lanyard"];
+            const includesShirt = selectedMerch.includes("shirt");
+            if (registrationOption === "merch_only" && !selectedMerch.length)
                 return setMsg({
                     kind: "error",
-                    text: "Please attach your proof of payment.",
+                    text: "Choose a shirt, a lanyard, or both.",
                 });
-            if (!merch.size)
+            if (includesShirt && !merch.size)
                 return setMsg({
                     kind: "error",
                     text: "Please choose your shirt size.",
                 });
-            if (needsSizeFeeProof && !sizeFeeProof)
+            if (includesShirt && needsSizeFeeProof && !sizeFeeProof)
                 return setMsg({
                     kind: "error",
                     text: "Please attach proof of payment for the ₱100 3XL+ size fee.",
+                });
+            if (!proof)
+                return setMsg({
+                    kind: "error",
+                    text: "Please attach your proof of payment.",
                 });
             setBusy(true);
             try {
@@ -215,8 +244,12 @@ export default function Auth() {
                         email: f.email,
                         password: f.password,
                         proof,
-                        sizeFeeProof: needsSizeFeeProof ? sizeFeeProof : null,
-                        merchSize: merch.size,
+                        sizeFeeProof:
+                            includesShirt && needsSizeFeeProof
+                                ? sizeFeeProof
+                                : null,
+                        merchSize: includesShirt ? merch.size : "",
+                        merchItems: selectedMerch,
                     },
                     setStep,
                 );
@@ -343,7 +376,7 @@ export default function Auth() {
                                     </strong>
                                     <small>
                                         {registrationOption === "merch_only"
-                                            ? "Student shirt order; no participant number or QR code"
+                                            ? "Choose a shirt, lanyard, or both; no participant number or QR code"
                                             : "Conference participation with an included shirt"}
                                     </small>
                                 </span>
@@ -398,18 +431,60 @@ export default function Auth() {
                 {!register && emailField}
 
                 {register && (
-                    <MerchPicker
-                        value={merch}
-                        onChange={setMerch}
-                        disabled={busy || uploadingProof}
-                        showProof={false}
-                        groupLabel={
-                            registrationOption === "merch_only"
-                                ? "Merch Only shirt size"
-                                : "Event shirt (included with registration)"
-                        }
-                        onError={(text) => setMsg({ kind: "error", text })}
-                    />
+                    <>
+                        {registrationOption === "merch_only" && (
+                            <fieldset className="field-group merch-options">
+                                <legend className="group-label">
+                                    Choose your merch
+                                </legend>
+                                <label>
+                                    <input
+                                        type="checkbox"
+                                        checked={merchItems.includes("shirt")}
+                                        onChange={() =>
+                                            toggleMerchItem("shirt")
+                                        }
+                                        disabled={busy || uploadingProof}
+                                    />
+                                    Shirt · ₱350
+                                </label>
+                                <label>
+                                    <input
+                                        type="checkbox"
+                                        checked={merchItems.includes("lanyard")}
+                                        onChange={() =>
+                                            toggleMerchItem("lanyard")
+                                        }
+                                        disabled={busy || uploadingProof}
+                                    />
+                                    Lanyard · ₱100
+                                </label>
+                                {merchItems.length > 0 && (
+                                    <p className="muted small-text">
+                                        Total: ₱
+                                        {merchTotal(merchItems, merch.size)}
+                                    </p>
+                                )}
+                            </fieldset>
+                        )}
+                        {(registrationOption === "registration_fee" ||
+                            merchItems.includes("shirt")) && (
+                            <MerchPicker
+                                value={merch}
+                                onChange={setMerch}
+                                disabled={busy || uploadingProof}
+                                showProof={false}
+                                groupLabel={
+                                    registrationOption === "merch_only"
+                                        ? "Shirt size"
+                                        : "Event shirt (included with registration)"
+                                }
+                                onError={(text) =>
+                                    setMsg({ kind: "error", text })
+                                }
+                            />
+                        )}
+                    </>
                 )}
 
                 {register && needsSizeFeeProof && (
@@ -498,7 +573,9 @@ export default function Auth() {
                     <div className="field-group">
                         <span className="group-label">
                             {registrationOption === "merch_only"
-                                ? "Proof of payment: merch only"
+                                ? merchItems.length
+                                    ? `Proof of payment: merch order (₱${merchTotal(merchItems, merch.size)} total)`
+                                    : "Proof of payment: merch order"
                                 : "Proof of payment: registration fee (shirt included)"}
                         </span>
                         <input
@@ -530,7 +607,7 @@ export default function Auth() {
                                     {packing
                                         ? "Shrinking your picture"
                                         : registrationOption === "merch_only"
-                                          ? "Attach a screenshot of your merch payment"
+                                          ? "Attach a screenshot of payment for the selected merch"
                                           : "Attach a screenshot or photo of your registration-fee payment"}
                                 </span>
                             </label>
@@ -666,8 +743,8 @@ export default function Auth() {
                         <span>
                             <strong>Merch Only</strong>
                             <small>
-                                Order a shirt as a student. No participant
-                                number or QR code.
+                                Choose a shirt, a lanyard, or both. No
+                                participant number or QR code.
                             </small>
                         </span>
                     </label>

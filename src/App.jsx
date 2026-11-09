@@ -1,4 +1,11 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import {
+    createContext,
+    useCallback,
+    useContext,
+    useEffect,
+    useRef,
+    useState,
+} from "react";
 import {
     BrowserRouter,
     Routes,
@@ -12,8 +19,10 @@ import {
     Bell,
     Eye,
     EyeOff,
+    FileSpreadsheet,
     Inbox as InboxIcon,
     LayoutDashboard,
+    LoaderCircle,
     PanelRightClose,
     PanelRightOpen,
     QrCode,
@@ -33,6 +42,7 @@ import ResetPassword from "./pages/ResetPassword.jsx";
 import Inbox from "./pages/Inbox.jsx";
 import VolunteerSignup from "./pages/VolunteerSignup.jsx";
 import UserMenu from "./lib/UserMenu.jsx";
+import { AdminExportContext } from "./lib/adminExport.jsx";
 
 import { ThemeToggle } from "./lib/theme.jsx";
 import { usePendingCount } from "./lib/requests.js";
@@ -228,6 +238,7 @@ function Notifications({ items }) {
 // Left sidebar + top bar for signed-in users. Guests (sign in, activate, reset) get a bare page.
 function Shell({ children }) {
     const { profile } = useAuth();
+    const [adminExport, setAdminExport] = useState(null);
     const [open, setOpen] = useState(false); // phone drawer
     const [collapsed, setCollapsed] = useState(() => {
         try {
@@ -238,6 +249,10 @@ function Shell({ children }) {
     });
     const { pathname } = useLocation();
     const isAdmin = profile?.role === "admin";
+    const registerAdminExport = useCallback(
+        (action) => setAdminExport(action),
+        [],
+    );
 
     // one button for every screen: drawer on phones, hide/show on larger screens
     const toggleSide = () => {
@@ -341,7 +356,7 @@ function Shell({ children }) {
                         </button>
                     </div>
 
-                    <p className="side-label">Menu</p>
+                    {/* <p className="side-label">Menu</p> */}
                     <nav id="main-nav" className="nav">
                         {links.map(({ to, label, Icon, badge }) => (
                             <NavLink key={to} to={to}>
@@ -357,6 +372,32 @@ function Shell({ children }) {
                                 )}
                             </NavLink>
                         ))}
+                        {isAdmin && adminExport && (
+                            <button
+                                type="button"
+                                className="nav-out"
+                                onClick={adminExport.onExport}
+                                disabled={adminExport.exporting}
+                            >
+                                {adminExport.exporting ? (
+                                    <LoaderCircle
+                                        size={19}
+                                        className="spin"
+                                        aria-hidden="true"
+                                    />
+                                ) : (
+                                    <FileSpreadsheet
+                                        size={19}
+                                        aria-hidden="true"
+                                    />
+                                )}
+                                <span className="nav-text">
+                                    {adminExport.exporting
+                                        ? "Exporting…"
+                                        : "Export Excel"}
+                                </span>
+                            </button>
+                        )}
                     </nav>
 
                     <div className="side-foot">
@@ -436,7 +477,11 @@ function Shell({ children }) {
                         </button>
                     </div>
                 </header>
-                <main>{children}</main>
+                <main>
+                    <AdminExportContext.Provider value={registerAdminExport}>
+                        {children}
+                    </AdminExportContext.Provider>
+                </main>
                 <Credits />
             </div>
         </div>

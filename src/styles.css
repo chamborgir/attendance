@@ -385,6 +385,9 @@ button.link svg { vertical-align: -3px; margin-right: .25rem; }
 .setting button { flex: none; }
 .field-group { display: grid; gap: .4rem; }
 .group-label { margin: 0; font-size: .875rem; font-weight: 500; }
+.merch-options { grid-template-columns: 1fr 1fr; margin: 0; padding: 0; border: 0; }
+.merch-options legend, .merch-options p { grid-column: 1 / -1; }
+.merch-options label { display: flex; flex-direction: row; align-items: center; gap: .55rem; }
 
 .camera { position: relative; overflow: hidden; border-radius: var(--r-lg); background: #1a0f38; box-shadow: var(--shadow); }
 .camera::after { content: ""; position: absolute; inset: 16%; border: 2px solid rgba(255, 255, 255, .85); border-radius: 18px; pointer-events: none; }

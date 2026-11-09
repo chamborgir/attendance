@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { FileSpreadsheet, LoaderCircle } from "lucide-react";
 import {
     ActionBadge,
     ChevCell,
@@ -8,16 +7,13 @@ import {
     MoreButton,
     SortSelect,
     SortTh,
-    cap,
-    downloadXlsx,
-    excelDate,
     formatTime,
     logMatches,
     useExpandable,
     usePaging,
     useSort,
 } from "../lib/table.jsx";
-import { FilterPanel, Notice, SearchInput } from "../lib/ui.jsx";
+import { FilterPanel, SearchInput } from "../lib/ui.jsx";
 
 const COLUMNS = [
     { id: "time", label: "time" },
@@ -30,21 +26,8 @@ const COLUMNS = [
     { id: "action", label: "time in or out" },
 ];
 
-const SHEET_COLUMNS = [
-    { header: "Time", width: 22, numFmt: "yyyy-mm-dd hh:mm:ss" },
-    { header: "Participant no.", width: 16 },
-    { header: "Name", width: 28 },
-    { header: "School", width: 36 },
-    { header: "Participant", width: 14 },
-    { header: "Day", width: 8 },
-    { header: "Session", width: 12 },
-    { header: "Action", width: 12 },
-];
-
 export default function AdminLog({ logs, byId, filters, setFilters }) {
     const [q, setQ] = useState("");
-    const [exporting, setExporting] = useState(false);
-    const [exportError, setExportError] = useState("");
     const { sort, setSort, toggle, sortRows } = useSort("time", "desc");
     const { rowProps } = useExpandable();
 
@@ -84,39 +67,6 @@ export default function AdminLog({ logs, byId, filters, setFilters }) {
         (k) => filters[k] !== "all",
     ).length;
 
-    // exports exactly what the current search, filters and sorting show
-    const exportExcel = async () => {
-        setExporting(true);
-        setExportError("");
-        try {
-            const today = new Date().toISOString().slice(0, 10);
-            await downloadXlsx(
-                `attendance-${today}.xlsx`,
-                "Attendance",
-                SHEET_COLUMNS,
-                rows.map((l) => {
-                    const p = byId.get(l.participant_id) || {};
-                    return [
-                        excelDate(l.scanned_at),
-                        p.participant_no ?? "",
-                        p.full_name ?? "",
-                        p.school ?? "",
-                        p.participant_type ?? "",
-                        l.event_day,
-                        cap(l.session),
-                        l.action === "time_in" ? "Time in" : "Time out",
-                    ];
-                }),
-            );
-        } catch (err) {
-            setExportError(
-                err?.message || "The Excel file could not be created.",
-            );
-        } finally {
-            setExporting(false);
-        }
-    };
-
     return (
         <section>
             <div className="toolbar">
@@ -142,25 +92,7 @@ export default function AdminLog({ logs, byId, filters, setFilters }) {
                 <p className="muted count">
                     Showing {rows.length} of {logs.length} records
                 </p>
-                <button
-                    className="small"
-                    onClick={exportExcel}
-                    disabled={exporting}
-                >
-                    {exporting ? (
-                        <LoaderCircle
-                            size={16}
-                            className="spin"
-                            aria-hidden="true"
-                        />
-                    ) : (
-                        <FileSpreadsheet size={16} aria-hidden="true" />
-                    )}
-                    Export Excel
-                </button>
             </div>
-
-            {exportError && <Notice kind="error">{exportError}</Notice>}
 
             <div className="scroll">
                 <table className="table-cards">

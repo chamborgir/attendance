@@ -5,6 +5,7 @@
 import { createClient } from "@supabase/supabase-js";
 import {
     isMerchSize,
+    MERCH_ITEMS,
     requiresSizeFeeProof,
 } from "../src/lib/merch.js";
 
@@ -44,6 +45,12 @@ export default async function handler(req, res) {
         ? "Delegate"
         : String(b.participantType || "");
     const merchSize = String(b.merchSize || "").trim().toUpperCase();
+    const rawMerchItems = Array.isArray(b.merchItems) ? b.merchItems : [];
+    const merchItems = MERCH_ITEMS.filter((item) =>
+        rawMerchItems.includes(item),
+    );
+    const selectedMerch = merchOnly ? merchItems : ["shirt", "lanyard"];
+    const includesShirt = selectedMerch.includes("shirt");
     const email = String(b.email || "")
         .trim()
         .toLowerCase();
@@ -61,13 +68,18 @@ export default async function handler(req, res) {
         !school ||
         !OPTIONS.includes(registrationOption) ||
         (!merchOnly && !TYPES.includes(participantType)) ||
-        !isMerchSize(merchSize) ||
+        (merchOnly && merchItems.length === 0) ||
+        (merchOnly &&
+            rawMerchItems.length !== merchItems.length) ||
+        (includesShirt && !isMerchSize(merchSize)) ||
+        (!includesShirt && Boolean(merchSize)) ||
         email.length > 254 ||
         !EMAIL.test(email) ||
         password.length < 8 ||
         password.length > 72 ||
         !new RegExp(`^${id}\\.(webp|jpg)$`).test(proof) ||
-        (requiresSizeFeeProof(merchSize) &&
+        (includesShirt &&
+            requiresSizeFeeProof(merchSize) &&
             !validSizeFeeProof) ||
         (sizeFeeProof && !validSizeFeeProof)
     ) {
@@ -174,7 +186,8 @@ export default async function handler(req, res) {
             school,
             participant_type: participantType,
             registration_option: registrationOption,
-            merch_size: merchSize,
+            merch_items: selectedMerch,
+            merch_size: includesShirt ? merchSize : null,
             email,
             proof_path: proof,
             size_fee_proof_path: sizeFeeProof || null,
