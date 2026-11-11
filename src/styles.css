@@ -627,6 +627,8 @@ input[type="email"]:focus + .email-hint { display: block; }
 .proof-preview { display: flex; align-items: center; gap: .85rem; padding: .6rem; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .proof-preview img { width: 64px; height: 64px; flex: none; object-fit: cover; border-radius: 8px; background: var(--soft); }
 .proof-preview div { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.merch-payment { justify-items: center; text-align: center; }
+.merch-payment-qr { display: block; width: min(100%, 320px); height: auto; border-radius: var(--r-sm); background: #fff; }
 
 .status-card { display: flex; flex-direction: column; align-items: center; gap: .25rem; text-align: center; }
 .status-card h2 { margin: .25rem 0 0; font-size: 1.2rem; }

@@ -78,7 +78,8 @@ export default async function handler(req, res) {
         password.length < 8 ||
         password.length > 72 ||
         !new RegExp(`^${id}\\.(webp|jpg)$`).test(proof) ||
-        (includesShirt &&
+        (registrationOption === "registration_fee" &&
+            includesShirt &&
             requiresSizeFeeProof(merchSize) &&
             !validSizeFeeProof) ||
         (sizeFeeProof && !validSizeFeeProof)

@@ -220,7 +220,12 @@ export default function Auth() {
                     kind: "error",
                     text: "Please choose your shirt size.",
                 });
-            if (includesShirt && needsSizeFeeProof && !sizeFeeProof)
+            if (
+                registrationOption === "registration_fee" &&
+                includesShirt &&
+                needsSizeFeeProof &&
+                !sizeFeeProof
+            )
                 return setMsg({
                     kind: "error",
                     text: "Please attach proof of payment for the ₱100 3XL+ size fee.",
@@ -245,7 +250,9 @@ export default function Auth() {
                         password: f.password,
                         proof,
                         sizeFeeProof:
-                            includesShirt && needsSizeFeeProof
+                            registrationOption === "registration_fee" &&
+                            includesShirt &&
+                            needsSizeFeeProof
                                 ? sizeFeeProof
                                 : null,
                         merchSize: includesShirt ? merch.size : "",
@@ -459,12 +466,6 @@ export default function Auth() {
                                     />
                                     Lanyard · ₱100
                                 </label>
-                                {merchItems.length > 0 && (
-                                    <p className="muted small-text">
-                                        Total: ₱
-                                        {merchTotal(merchItems, merch.size)}
-                                    </p>
-                                )}
                             </fieldset>
                         )}
                         {(registrationOption === "registration_fee" ||
@@ -487,7 +488,9 @@ export default function Auth() {
                     </>
                 )}
 
-                {register && needsSizeFeeProof && (
+                {register &&
+                    registrationOption === "registration_fee" &&
+                    needsSizeFeeProof && (
                     <div className="field-group">
                         <span className="group-label">
                             ₱100 3XL+ payment · GCash
@@ -566,6 +569,37 @@ export default function Auth() {
                                 </button>
                             </div>
                         )}
+                    </div>
+                )}
+
+                {register && registrationOption === "merch_only" && (
+                    <div className="field-group merch-payment">
+                        <img
+                            className="merch-payment-qr"
+                            src="/gcash-qr.png"
+                            alt="GCash QR code for merch payment"
+                        />
+                        {merchItems.length > 0 && (
+                            <p className="muted small-text">
+                                Total amount: ₱
+                                {merchTotal(merchItems, merch.size)}
+                            </p>
+                        )}
+                        <p className="muted small-text">
+                            VINCE HERO AÑANA ·{" "}
+                            <button
+                                type="button"
+                                className="link"
+                                onClick={copyGcashNumber}
+                                aria-label={
+                                    gcashCopied
+                                        ? "GCash number copied"
+                                        : "Copy GCash number 09156871032"
+                                }
+                            >
+                                {gcashCopied ? "Copied!" : "09156871032"}
+                            </button>
+                        </p>
                     </div>
                 )}
 
