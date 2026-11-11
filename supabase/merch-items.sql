@@ -2,6 +2,19 @@
 ALTER TABLE public.registrations
     ADD COLUMN IF NOT EXISTS merch_items text[];
 
+ALTER TABLE public.registrations
+    ADD COLUMN IF NOT EXISTS merch_order jsonb;
+
+ALTER TABLE public.registrations
+    DROP CONSTRAINT IF EXISTS registrations_merch_order_check;
+
+ALTER TABLE public.registrations
+    ADD CONSTRAINT registrations_merch_order_check
+    CHECK (
+        merch_order IS NULL
+        OR jsonb_typeof(merch_order) = 'array'
+    );
+
 UPDATE public.registrations
 SET merch_items = CASE
     WHEN registration_option = 'merch_only' THEN ARRAY['shirt']::text[]

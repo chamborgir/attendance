@@ -1,7 +1,12 @@
 import { supabase } from "../supabase";
 import { BUCKET } from "./register.js";
 import { cap, excelDate } from "./table.jsx";
-import { merchTotal } from "./merch.js";
+import {
+    merchOrderSizeSummary,
+    merchOrderSummary,
+    merchOrderTotal,
+    merchTotal,
+} from "./merch.js";
 
 // Sheet 1: every detail of each participant, with the proof of payment pictures for the registration and the shirt.
 // Sheet 2: the attendance records.
@@ -79,7 +84,7 @@ export async function exportParticipantsXlsx({
         supabase
             .from("registrations")
             .select(
-                "user_id, status, created_at, proof_path, merch_items, merch_size, merch_proof_path, size_fee_proof_path, registration_option",
+                "user_id, status, created_at, proof_path, merch_items, merch_size, merch_order, merch_proof_path, size_fee_proof_path, registration_option",
             )
             .order("created_at"),
     );
@@ -136,23 +141,31 @@ export async function exportParticipantsXlsx({
                 : p.participant_type ?? "",
             p.email ?? "",
             p.is_paid ? "Yes" : "No",
-            (r?.merch_items ||
-                (r?.registration_option === "merch_only"
-                    ? r?.merch_size
-                        ? ["shirt"]
-                        : []
-                    : ["shirt", "lanyard"])
-            )
-                .map((item) => item[0].toUpperCase() + item.slice(1))
-                .join(", "),
-            r?.registration_option === "merch_only"
-                ? merchTotal(
-                      r.merch_items ||
-                          (r.merch_size ? ["shirt"] : []),
-                      r.merch_size,
+            Array.isArray(r?.merch_order)
+                ? merchOrderSummary(r.merch_order)
+                : (r?.merch_items ||
+                      (r?.registration_option === "merch_only"
+                          ? r?.merch_size
+                              ? ["shirt"]
+                              : []
+                          : ["shirt", "lanyard"])
                   )
+                      .map((item) => item[0].toUpperCase() + item.slice(1))
+                      .join(", "),
+            r?.registration_option === "merch_only"
+                ? Array.isArray(r.merch_order)
+                    ? merchOrderTotal(r.merch_order)
+                    : merchTotal(
+                          r.merch_items ||
+                              (r.merch_size ? ["shirt"] : []),
+                          r.merch_size,
+                      )
                 : "",
-            r?.merch_size || p.merch_size || "",
+            (Array.isArray(r?.merch_order)
+                ? merchOrderSizeSummary(r.merch_order)
+                : r?.merch_size) ||
+                p.merch_size ||
+                "",
             r?.registration_option === "merch_only"
                 ? "Merch Only"
                 : "Registration Fee",

@@ -18,10 +18,15 @@ import { BUCKET } from "../lib/register.js";
 import { Modal, Notice, SearchInput, Segmented } from "../lib/ui.jsx";
 import { MoreButton, formatTime, usePaging } from "../lib/table.jsx";
 import { useCachedState } from "../lib/cache.js";
-import { merchTotal } from "../lib/merch.js";
+import {
+    merchOrderSizeSummary,
+    merchOrderSummary,
+    merchOrderTotal,
+    merchTotal,
+} from "../lib/merch.js";
 
 const COLUMNS =
-    "id, full_name, school, participant_type, registration_option, email, proof_path, status, created_at, reviewed_at, email_sent_at, email_error, activated_at, merch_items, merch_size, merch_proof_path, size_fee_proof_path";
+    "id, full_name, school, participant_type, registration_option, email, proof_path, status, created_at, reviewed_at, email_sent_at, email_error, rejection_reason, rejection_email_sent_at, rejection_email_error, activated_at, merch_items, merch_size, merch_order, merch_proof_path, size_fee_proof_path";
 
 const merchItemsFor = (reg) =>
     reg.merch_items ||
@@ -39,6 +44,8 @@ const merchLabel = (items) =>
 const merchSummary = (reg) => {
     const items = merchItemsFor(reg);
     if (reg.registration_option !== "merch_only") return "";
+    if (Array.isArray(reg.merch_order))
+        return `${merchOrderSummary(reg.merch_order)} · ₱${merchOrderTotal(reg.merch_order)}`;
     return items.length
         ? `${merchLabel(items)} · ₱${merchTotal(items, reg.merch_size)}`
         : "No merch selected";
@@ -100,6 +107,16 @@ function Review({ reg, onClose, onChanged }) {
     const [error, setError] = useState("");
     const [result, setResult] = useState(null);
     const [confirmReject, setConfirmReject] = useState(false);
+    const [rejectionReason, setRejectionReason] = useState(
+        reg.rejection_reason || "",
+    );
+    const [status, setStatus] = useState(reg.status);
+    const [rejectionEmailSentAt, setRejectionEmailSentAt] = useState(
+        reg.rejection_email_sent_at,
+    );
+    const [rejectionEmailError, setRejectionEmailError] = useState(
+        reg.rejection_email_error,
+    );
     const [copied, setCopied] = useState(false);
 
     // the proof bucket is private: ask for a short-lived link only when a review is opened
@@ -172,16 +189,43 @@ function Review({ reg, onClose, onChanged }) {
     const run = async (action) => {
         setBusy(action);
         setError("");
-        setConfirmReject(false);
         try {
-            const res = await callApi("registrations", { action, id: reg.id });
+            const res = await callApi("registrations", {
+                action,
+                id: reg.id,
+                ...(action === "reject"
+                    ? { reason: rejectionReason.trim() }
+                    : {}),
+            });
             if (action === "reject") {
+                const sentAt = res.emailed
+                    ? new Date().toISOString()
+                    : null;
                 onChanged({
                     id: reg.id,
                     status: "rejected",
                     reviewed_at: new Date().toISOString(),
+                    rejection_reason: rejectionReason.trim(),
+                    rejection_email_sent_at: sentAt,
+                    rejection_email_error: res.emailed ? null : res.reason,
                 });
-                onClose();
+                setStatus("rejected");
+                setRejectionEmailSentAt(sentAt);
+                setRejectionEmailError(res.emailed ? null : res.reason);
+                setConfirmReject(false);
+                setResult({ ...res, action });
+            } else if (action === "resend_rejection") {
+                const sentAt = res.emailed
+                    ? new Date().toISOString()
+                    : null;
+                onChanged({
+                    id: reg.id,
+                    rejection_email_sent_at: sentAt,
+                    rejection_email_error: res.emailed ? null : res.reason,
+                });
+                setRejectionEmailSentAt(sentAt);
+                setRejectionEmailError(res.emailed ? null : res.reason);
+                setResult({ ...res, action });
             } else if (action === "approve") {
                 onChanged({
                     id: reg.id,
@@ -192,6 +236,7 @@ function Review({ reg, onClose, onChanged }) {
                         : null,
                     email_error: res.emailed ? null : res.reason,
                 });
+                setStatus("approved");
                 setResult(res);
             } else {
                 onChanged({
@@ -219,30 +264,40 @@ function Review({ reg, onClose, onChanged }) {
         }
     };
 
-    const approved = reg.status === "approved";
-    const pending = reg.status === "pending";
+    const approved = status === "approved";
+    const pending = status === "pending";
+    const rejected = status === "rejected";
 
     const actions =
-        pending && !result ? (
+        pending ? (
             <>
                 {confirmReject ? (
-                    <button
-                        type="button"
-                        className="warn"
-                        onClick={() => run("reject")}
-                        disabled={!!busy}
-                    >
-                        {busy === "reject" ? (
-                            <LoaderCircle
-                                size={18}
-                                className="spin"
-                                aria-hidden="true"
-                            />
-                        ) : (
-                            <X size={18} aria-hidden="true" />
-                        )}
-                        Yes, reject
-                    </button>
+                    <>
+                        <button
+                            type="button"
+                            onClick={() => setConfirmReject(false)}
+                            disabled={!!busy}
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="button"
+                            className="warn"
+                            onClick={() => run("reject")}
+                            disabled={!!busy || !rejectionReason.trim()}
+                        >
+                            {busy === "reject" ? (
+                                <LoaderCircle
+                                    size={18}
+                                    className="spin"
+                                    aria-hidden="true"
+                                />
+                            ) : (
+                                <Mail size={18} aria-hidden="true" />
+                            )}
+                            Reject & email participant
+                        </button>
+                    </>
                 ) : (
                     <button
                         type="button"
@@ -253,23 +308,25 @@ function Review({ reg, onClose, onChanged }) {
                         Reject
                     </button>
                 )}
-                <button
-                    type="button"
-                    className="primary ok"
-                    onClick={() => run("approve")}
-                    disabled={!!busy || imgState === "loading"}
-                >
-                    {busy === "approve" ? (
-                        <LoaderCircle
-                            size={18}
-                            className="spin"
-                            aria-hidden="true"
-                        />
-                    ) : (
-                        <Check size={18} aria-hidden="true" />
-                    )}
-                    Approve and email
-                </button>
+                {!confirmReject && (
+                    <button
+                        type="button"
+                        className="primary ok"
+                        onClick={() => run("approve")}
+                        disabled={!!busy || imgState === "loading"}
+                    >
+                        {busy === "approve" ? (
+                            <LoaderCircle
+                                size={18}
+                                className="spin"
+                                aria-hidden="true"
+                            />
+                        ) : (
+                            <Check size={18} aria-hidden="true" />
+                        )}
+                        Approve and email
+                    </button>
+                )}
             </>
         ) : (
             <>
@@ -291,6 +348,24 @@ function Review({ reg, onClose, onChanged }) {
                         Send email again
                     </button>
                 )}
+                {rejected && !rejectionEmailSentAt && rejectionReason && (
+                    <button
+                        type="button"
+                        onClick={() => run("resend_rejection")}
+                        disabled={!!busy}
+                    >
+                        {busy === "resend_rejection" ? (
+                            <LoaderCircle
+                                size={18}
+                                className="spin"
+                                aria-hidden="true"
+                            />
+                        ) : (
+                            <Mail size={18} aria-hidden="true" />
+                        )}
+                        Send rejection email again
+                    </button>
+                )}
                 <button type="button" className="primary" onClick={onClose}>
                     Done
                 </button>
@@ -310,7 +385,7 @@ function Review({ reg, onClose, onChanged }) {
                     <div>
                         <dt>Status</dt>
                         <dd>
-                            <StatusBadge status={reg.status} />
+                            <StatusBadge status={status} />
                         </dd>
                     </div>
                     <div>
@@ -337,23 +412,35 @@ function Review({ reg, onClose, onChanged }) {
                     </div>
                     <div>
                         <dt>Shirt size</dt>
-                        <dd>{reg.merch_size || "No shirt ordered"}</dd>
+                        <dd>
+                            {(Array.isArray(reg.merch_order)
+                                ? merchOrderSizeSummary(reg.merch_order)
+                                : reg.merch_size) || "No shirt ordered"}
+                        </dd>
                     </div>
                     {reg.registration_option === "merch_only" && (
                         <>
                             <div>
                                 <dt>Merch order</dt>
-                                <dd>{merchLabel(merchItemsFor(reg)) || "None"}</dd>
+                                <dd>
+                                    {Array.isArray(reg.merch_order)
+                                        ? merchOrderSummary(reg.merch_order) ||
+                                          "None"
+                                        : merchLabel(merchItemsFor(reg)) ||
+                                          "None"}
+                                </dd>
                             </div>
                             <div>
                                 <dt>Amount due</dt>
                                 <dd>
                                     <strong>
                                         ₱
-                                        {merchTotal(
-                                            merchItemsFor(reg),
-                                            reg.merch_size,
-                                        )}
+                                        {Array.isArray(reg.merch_order)
+                                            ? merchOrderTotal(reg.merch_order)
+                                            : merchTotal(
+                                                  merchItemsFor(reg),
+                                                  reg.merch_size,
+                                              )}
                                     </strong>
                                     {reg.merch_size &&
                                         Number.parseInt(
@@ -394,6 +481,47 @@ function Review({ reg, onClose, onChanged }) {
                         </div>
                     )}
                 </dl>
+
+                {confirmReject && pending && (
+                    <label className="field-group">
+                        <span className="group-label">
+                            Message to participant · sent by email
+                        </span>
+                        <textarea
+                            value={rejectionReason}
+                            onChange={(e) =>
+                                setRejectionReason(e.target.value)
+                            }
+                            rows={5}
+                            maxLength={2000}
+                            placeholder="Explain why this registration was not approved and what they can do next."
+                            disabled={!!busy}
+                            required
+                        />
+                        <span className="muted small-text">
+                            {rejectionReason.length}/2000 characters · sent to{" "}
+                            {reg.email}
+                        </span>
+                    </label>
+                )}
+                {rejected && rejectionReason && (
+                    <div className="field-group">
+                        <span className="group-label">
+                            Rejection message
+                        </span>
+                        <p className="rejection-message">{rejectionReason}</p>
+                        {rejectionEmailSentAt ? (
+                            <span className="muted small-text">
+                                Email sent{" "}
+                                {formatTime(rejectionEmailSentAt)}
+                            </span>
+                        ) : (
+                            <span className="muted small-text">
+                                Email not sent
+                            </span>
+                        )}
+                    </div>
+                )}
 
                 <div className="proof">
                     {imgState === "loading" && (
@@ -531,13 +659,32 @@ function Review({ reg, onClose, onChanged }) {
                     </Notice>
                 )}
                 {result?.emailed && (
-                    <Notice kind="ok">Email sent to {reg.email}.</Notice>
+                    <Notice kind="ok">
+                        {result.action === "reject" ||
+                        result.action === "resend_rejection"
+                            ? `Rejection email sent to ${reg.email}.`
+                            : `Email sent to ${reg.email}.`}
+                    </Notice>
                 )}
                 {result && !result.emailed && (
                     <Notice kind="error">
-                        The email could not be sent ({result.reason}).
+                        {result.action === "reject" ||
+                        result.action === "resend_rejection"
+                            ? `Registration was rejected, but the email could not be sent (${result.reason}).`
+                            : `The email could not be sent (${result.reason}).`}
                         {result.link &&
                             " Copy the activation link below and send it to the participant yourself."}
+                    </Notice>
+                )}
+                {result?.trackingError && (
+                    <Notice kind="error">
+                        The email was sent, but its delivery status could not
+                        be saved: {result.trackingError}
+                    </Notice>
+                )}
+                {rejected && rejectionEmailError && !result && (
+                    <Notice kind="error">
+                        Rejection email problem: {rejectionEmailError}
                     </Notice>
                 )}
                 {result?.link && (
@@ -549,8 +696,8 @@ function Review({ reg, onClose, onChanged }) {
                 {error && <Notice kind="error">{error}</Notice>}
                 {confirmReject && !error && (
                     <p className="warn-text">
-                        The person will see that it was not approved and can
-                        register again.
+                        This will reject the registration and email your
+                        message. The person can register again.
                     </p>
                 )}
             </div>
@@ -727,6 +874,13 @@ export default function Approvals() {
                             {r.status === "approved" && !r.email_sent_at && (
                                 <span className="badge outline">No email</span>
                             )}
+                            {r.status === "rejected" &&
+                                r.rejection_reason &&
+                                !r.rejection_email_sent_at && (
+                                    <span className="badge outline">
+                                        Rejection email not sent
+                                    </span>
+                                )}
                             <ChevronRight
                                 size={18}
                                 aria-hidden="true"

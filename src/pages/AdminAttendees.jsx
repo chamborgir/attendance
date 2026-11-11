@@ -30,6 +30,7 @@ import { supabase } from "../supabase";
 import { BUCKET } from "../lib/register.js";
 import { exportParticipantsXlsx } from "../lib/exportParticipants.js";
 import { AdminExportContext } from "../lib/adminExport.jsx";
+import { merchOrderSizeSummary, merchOrderSummary } from "../lib/merch.js";
 
 const GETTERS = {
     no: (p) => (p.merch_only ? "N/A" : p.participant_no),
@@ -219,7 +220,7 @@ export default function AdminAttendees({
         (async () => {
             const { data: reg } = await supabase
                 .from("registrations")
-                .select("proof_path, merch_items, merch_size, merch_proof_path, size_fee_proof_path, registration_option, created_at")
+                .select("proof_path, merch_items, merch_size, merch_order, merch_proof_path, size_fee_proof_path, registration_option, created_at")
                 .eq("user_id", openId)
                 .maybeSingle();
             if (cancelled) return;
@@ -483,7 +484,11 @@ export default function AdminAttendees({
                                 <dd>
                                     {details === null
                                         ? "…"
-                                        : (details.merch_items ||
+                                        : Array.isArray(details.merch_order)
+                                          ? merchOrderSummary(
+                                                details.merch_order,
+                                            ) || "No merch selected"
+                                          : (details.merch_items ||
                                               (details.registration_option ===
                                               "merch_only"
                                                   ? details.merch_size
@@ -504,7 +509,11 @@ export default function AdminAttendees({
                                 <dd>
                                     {details === null
                                         ? "…"
-                                        : details.merch_size ||
+                                        : (Array.isArray(details.merch_order)
+                                              ? merchOrderSizeSummary(
+                                                    details.merch_order,
+                                                )
+                                              : details.merch_size) ||
                                           "No shirt ordered"}
                                 </dd>
                             </div>

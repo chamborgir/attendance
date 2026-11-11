@@ -26,6 +26,7 @@ export default function MerchPicker({
     onError,
     showProof = true,
     groupLabel = "Event shirt (lanyard included)",
+    lanyardIncluded = true,
 }) {
     const [open, setOpen] = useState(false);
     const [packing, setPacking] = useState(false);
@@ -217,8 +218,8 @@ export default function MerchPicker({
                     <span className="muted small-text">+₱100</span>
                 </label>
                 <p className="muted small-text">
-                    3XL and 4XL+ sizes cost ₱100 more. Your lanyard is already
-                    included.
+                    3XL and 4XL+ sizes cost ₱100 more.
+                    {lanyardIncluded && " Your lanyard is already included."}
                 </p>
             </Modal>
         </div>

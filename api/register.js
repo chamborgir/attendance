@@ -44,11 +44,50 @@ export default async function handler(req, res) {
     const participantType = merchOnly
         ? "Delegate"
         : String(b.participantType || "");
-    const merchSize = String(b.merchSize || "").trim().toUpperCase();
+    const rawMerchOrder = Array.isArray(b.merchOrder) ? b.merchOrder : [];
+    const validMerchOrder =
+        rawMerchOrder.length > 0 &&
+        rawMerchOrder.every(
+            (line) =>
+                line &&
+                typeof line === "object" &&
+                !Array.isArray(line) &&
+                MERCH_ITEMS.includes(line.item) &&
+                Number.isSafeInteger(line.quantity) &&
+                line.quantity > 0 &&
+                line.quantity <= 99 &&
+                (line.item === "shirt"
+                    ? typeof line.size === "string" &&
+                      isMerchSize(line.size.trim().toUpperCase())
+                    : line.size === undefined),
+        ) &&
+        rawMerchOrder
+            .filter(({ item }) => item === "shirt")
+            .reduce((total, { quantity }) => total + quantity, 0) <=
+            99 &&
+        rawMerchOrder
+            .filter(({ item }) => item === "lanyard")
+            .reduce((total, { quantity }) => total + quantity, 0) <=
+            99;
+    const merchOrder = validMerchOrder
+        ? rawMerchOrder.map((line) =>
+              line.item === "shirt"
+                  ? { ...line, size: line.size.trim().toUpperCase() }
+                  : line,
+          )
+        : [];
+    const orderItems = [...new Set(merchOrder.map(({ item }) => item))];
+    const merchSize = String(
+        (merchOnly
+            ? merchOrder.find(({ item }) => item === "shirt")?.size
+            : b.merchSize) || "",
+    )
+        .trim()
+        .toUpperCase();
     const rawMerchItems = Array.isArray(b.merchItems) ? b.merchItems : [];
-    const merchItems = MERCH_ITEMS.filter((item) =>
-        rawMerchItems.includes(item),
-    );
+    const merchItems = merchOnly
+        ? orderItems
+        : MERCH_ITEMS.filter((item) => rawMerchItems.includes(item));
     const selectedMerch = merchOnly ? merchItems : ["shirt", "lanyard"];
     const includesShirt = selectedMerch.includes("shirt");
     const email = String(b.email || "")
@@ -68,9 +107,10 @@ export default async function handler(req, res) {
         !school ||
         !OPTIONS.includes(registrationOption) ||
         (!merchOnly && !TYPES.includes(participantType)) ||
-        (merchOnly && merchItems.length === 0) ||
+        (merchOnly && !validMerchOrder) ||
         (merchOnly &&
-            rawMerchItems.length !== merchItems.length) ||
+            (rawMerchItems.length !== merchItems.length ||
+                rawMerchItems.some((item) => !merchItems.includes(item)))) ||
         (includesShirt && !isMerchSize(merchSize)) ||
         (!includesShirt && Boolean(merchSize)) ||
         email.length > 254 ||
@@ -189,6 +229,7 @@ export default async function handler(req, res) {
             registration_option: registrationOption,
             merch_items: selectedMerch,
             merch_size: includesShirt ? merchSize : null,
+            merch_order: merchOnly ? merchOrder : null,
             email,
             proof_path: proof,
             size_fee_proof_path: sizeFeeProof || null,

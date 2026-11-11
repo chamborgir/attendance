@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import {
     ArrowLeft,
+    Badge,
     ChevronDown,
     ImagePlus,
     LoaderCircle,
     LogIn,
     Mail,
+    Minus,
+    Plus,
     Send,
+    ShoppingCart,
+    Shirt,
     X,
 } from "lucide-react";
 import { supabase } from "../supabase";
@@ -14,7 +19,11 @@ import { Modal, Notice } from "../lib/ui.jsx";
 import { SCHOOLS } from "../lib/schools.js";
 import { compressImage, kb } from "../lib/image.js";
 import {
-    MERCH_ITEMS,
+    merchOrderFromSelections,
+    merchOrderItems,
+    merchOrderLineTotal,
+    merchOrderSummary,
+    merchOrderTotal,
     merchTotal,
     requiresSizeFeeProof,
 } from "../lib/merch.js";
@@ -79,32 +88,88 @@ export default function Auth() {
     const register = mode === "register";
     const forgot = mode === "forgot";
     const [merch, setMerch] = useState({ size: "", receipt: null });
-    const [merchItems, setMerchItems] = useState([]);
+    const [merchCart, setMerchCart] = useState({
+        shirtSizes: [],
+        lanyardQuantity: 0,
+    });
     const [registrationOption, setRegistrationOption] =
         useState("registration_fee");
     const [optionOpen, setOptionOpen] = useState(false);
+    const [merchCartOpen, setMerchCartOpen] = useState(false);
     const [gcashCopied, setGcashCopied] = useState(false);
     const needsSizeFeeProof = requiresSizeFeeProof(merch.size);
+    const merchOrder = merchOrderFromSelections(
+        merchCart.shirtSizes,
+        merchCart.lanyardQuantity,
+    );
+    const merchItems = merchOrderItems(merchOrder);
+    const merchSizesComplete = merchCart.shirtSizes.every(Boolean);
+    const merchAmount =
+        registrationOption === "merch_only"
+            ? merchOrderTotal(merchOrder)
+            : merchTotal(merchItems, merch.size);
 
     const chooseRegistrationOption = (option) => {
         if (option === registrationOption) return;
         clearProof();
         clearSizeFeeProof();
         setMerch({ size: "", receipt: null });
-        setMerchItems([]);
+        setMerchCart({ shirtSizes: [], lanyardQuantity: 0 });
+        setMerchCartOpen(false);
         setMsg(null);
         setRegistrationOption(option);
     };
 
-    const toggleMerchItem = (item) => {
-        setMerchItems((current) =>
-            MERCH_ITEMS.filter((value) =>
-                current.includes(value) ? value !== item : value === item,
-            ),
-        );
-        if (item === "shirt" && merchItems.includes("shirt")) {
-            setMerch((current) => ({ ...current, size: "" }));
+    const updateMerchQuantity = (item, value) => {
+        const quantity = value === "" ? 0 : Number(value);
+        if (
+            !Number.isSafeInteger(quantity) ||
+            quantity < 0 ||
+            quantity > 99
+        ) {
+            setMsg({
+                kind: "error",
+                text: "Choose a whole number between 0 and 99.",
+            });
+            return;
         }
+        setMsg(null);
+        if (item === "shirt") {
+            setMerchCart((current) => ({
+                ...current,
+                shirtSizes: Array.from(
+                    { length: quantity },
+                    (_, index) => current.shirtSizes[index] || "",
+                ),
+            }));
+        } else {
+            setMerchCart((current) => ({
+                ...current,
+                lanyardQuantity: quantity,
+            }));
+        }
+    };
+
+    const updateShirtSize = (index, update) => {
+        setMerchCart((current) => ({
+            ...current,
+            shirtSizes: current.shirtSizes.map((size, currentIndex) => {
+                if (currentIndex !== index) return size;
+                const value =
+                    typeof update === "function"
+                        ? update({ size, receipt: null })
+                        : update;
+                return value.size;
+            }),
+        }));
+    };
+
+    const changeMerchQuantity = (item, change) => {
+        const quantity =
+            item === "shirt"
+                ? merchCart.shirtSizes.length
+                : merchCart.lanyardQuantity;
+        updateMerchQuantity(item, quantity + change);
     };
 
     const go = (next) => {
@@ -215,10 +280,15 @@ export default function Auth() {
                     kind: "error",
                     text: "Choose a shirt, a lanyard, or both.",
                 });
-            if (includesShirt && !merch.size)
+            if (
+                includesShirt &&
+                (registrationOption === "merch_only"
+                    ? merchCart.shirtSizes.some((size) => !size)
+                    : !merch.size)
+            )
                 return setMsg({
                     kind: "error",
-                    text: "Please choose your shirt size.",
+                    text: "Please choose a size for every shirt.",
                 });
             if (
                 registrationOption === "registration_fee" &&
@@ -255,14 +325,24 @@ export default function Auth() {
                             needsSizeFeeProof
                                 ? sizeFeeProof
                                 : null,
-                        merchSize: includesShirt ? merch.size : "",
+                        merchSize: includesShirt
+                            ? registrationOption === "merch_only"
+                                ? merchCart.shirtSizes[0]
+                                : merch.size
+                            : "",
                         merchItems: selectedMerch,
+                        merchOrder:
+                            registrationOption === "merch_only"
+                                ? merchOrder
+                                : null,
                     },
                     setStep,
                 );
                 clearProof();
                 clearSizeFeeProof();
                 setMerch({ size: "", receipt: null });
+                setMerchCart({ shirtSizes: [], lanyardQuantity: 0 });
+                setMerchCartOpen(false);
                 setMode("status");
             } catch (err) {
                 setMsg({
@@ -440,36 +520,206 @@ export default function Auth() {
                 {register && (
                     <>
                         {registrationOption === "merch_only" && (
-                            <fieldset className="field-group merch-options">
+                            <fieldset className="field-group merch-builder">
                                 <legend className="group-label">
-                                    Choose your merch
+                                    Build your merch order
                                 </legend>
-                                <label>
-                                    <input
-                                        type="checkbox"
-                                        checked={merchItems.includes("shirt")}
-                                        onChange={() =>
-                                            toggleMerchItem("shirt")
-                                        }
-                                        disabled={busy || uploadingProof}
+                                <p className="muted small-text">
+                                    Select quantities, then choose a size for
+                                    each shirt.
+                                </p>
+                                <div className="merch-product-list">
+                                    <div className="merch-product">
+                                        <span className="merch-product-icon">
+                                            <Shirt
+                                                size={21}
+                                                aria-hidden="true"
+                                            />
+                                        </span>
+                                        <span className="merch-product-info">
+                                            <strong>Event shirt</strong>
+                                            <small>₱350 each</small>
+                                        </span>
+                                        <div
+                                            className="merch-stepper"
+                                            aria-label="Shirt quantity"
+                                        >
+                                            <button
+                                                type="button"
+                                                aria-label="Remove one shirt"
+                                                onClick={() =>
+                                                    changeMerchQuantity(
+                                                        "shirt",
+                                                        -1,
+                                                    )
+                                                }
+                                                disabled={
+                                                    busy ||
+                                                    uploadingProof ||
+                                                    merchCart.shirtSizes
+                                                        .length === 0
+                                                }
+                                            >
+                                                <Minus
+                                                    size={16}
+                                                    aria-hidden="true"
+                                                />
+                                            </button>
+                                            <span aria-live="polite">
+                                                {merchCart.shirtSizes.length}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                aria-label="Add one shirt"
+                                                onClick={() =>
+                                                    changeMerchQuantity(
+                                                        "shirt",
+                                                        1,
+                                                    )
+                                                }
+                                                disabled={
+                                                    busy ||
+                                                    uploadingProof ||
+                                                    merchCart.shirtSizes
+                                                        .length >= 99
+                                                }
+                                            >
+                                                <Plus
+                                                    size={16}
+                                                    aria-hidden="true"
+                                                />
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div className="merch-product">
+                                        <span className="merch-product-icon">
+                                            <Badge
+                                                size={21}
+                                                aria-hidden="true"
+                                            />
+                                        </span>
+                                        <span className="merch-product-info">
+                                            <strong>Lanyard</strong>
+                                            <small>₱100 each</small>
+                                        </span>
+                                        <div
+                                            className="merch-stepper"
+                                            aria-label="Lanyard quantity"
+                                        >
+                                            <button
+                                                type="button"
+                                                aria-label="Remove one lanyard"
+                                                onClick={() =>
+                                                    changeMerchQuantity(
+                                                        "lanyard",
+                                                        -1,
+                                                    )
+                                                }
+                                                disabled={
+                                                    busy ||
+                                                    uploadingProof ||
+                                                    merchCart.lanyardQuantity ===
+                                                        0
+                                                }
+                                            >
+                                                <Minus
+                                                    size={16}
+                                                    aria-hidden="true"
+                                                />
+                                            </button>
+                                            <span aria-live="polite">
+                                                {merchCart.lanyardQuantity}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                aria-label="Add one lanyard"
+                                                onClick={() =>
+                                                    changeMerchQuantity(
+                                                        "lanyard",
+                                                        1,
+                                                    )
+                                                }
+                                                disabled={
+                                                    busy ||
+                                                    uploadingProof ||
+                                                    merchCart.lanyardQuantity >=
+                                                        99
+                                                }
+                                            >
+                                                <Plus
+                                                    size={16}
+                                                    aria-hidden="true"
+                                                />
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                                {merchCart.shirtSizes.length > 0 && (
+                                    <div className="merch-size-list">
+                                        <strong className="group-label">
+                                            Shirt sizes
+                                        </strong>
+                                        <div>
+                                            {merchCart.shirtSizes.map(
+                                                (size, index) => (
+                                                    <MerchPicker
+                                                        key={index}
+                                                        value={{
+                                                            size,
+                                                            receipt: null,
+                                                        }}
+                                                        onChange={(update) =>
+                                                            updateShirtSize(
+                                                                index,
+                                                                update,
+                                                            )
+                                                        }
+                                                        disabled={
+                                                            busy ||
+                                                            uploadingProof
+                                                        }
+                                                        showProof={false}
+                                                        lanyardIncluded={false}
+                                                        groupLabel={`Shirt ${index + 1}`}
+                                                        onError={(text) =>
+                                                            setMsg({
+                                                                kind: "error",
+                                                                text,
+                                                            })
+                                                        }
+                                                    />
+                                                ),
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+                                <button
+                                    type="button"
+                                    className="merch-review-button"
+                                    onClick={() => setMerchCartOpen(true)}
+                                    disabled={
+                                        busy ||
+                                        uploadingProof ||
+                                        merchItems.length === 0 ||
+                                        !merchSizesComplete
+                                    }
+                                >
+                                    <ShoppingCart
+                                        size={18}
+                                        aria-hidden="true"
                                     />
-                                    Shirt · ₱350
-                                </label>
-                                <label>
-                                    <input
-                                        type="checkbox"
-                                        checked={merchItems.includes("lanyard")}
-                                        onChange={() =>
-                                            toggleMerchItem("lanyard")
-                                        }
-                                        disabled={busy || uploadingProof}
-                                    />
-                                    Lanyard · ₱100
-                                </label>
+                                    <span>
+                                        {merchSizesComplete
+                                            ? "Review cart & payment"
+                                            : "Choose all shirt sizes"}
+                                    </span>
+                                    {merchItems.length > 0 && (
+                                        <strong>₱{merchAmount}</strong>
+                                    )}
+                                </button>
                             </fieldset>
                         )}
-                        {(registrationOption === "registration_fee" ||
-                            merchItems.includes("shirt")) && (
+                        {registrationOption === "registration_fee" && (
                             <MerchPicker
                                 value={merch}
                                 onChange={setMerch}
@@ -572,43 +822,83 @@ export default function Auth() {
                     </div>
                 )}
 
-                {register && registrationOption === "merch_only" && (
-                    <div className="field-group merch-payment">
-                        <img
-                            className="merch-payment-qr"
-                            src="/gcash-qr.png"
-                            alt="GCash QR code for merch payment"
-                        />
-                        {merchItems.length > 0 && (
-                            <p className="muted small-text">
-                                Total amount: ₱
-                                {merchTotal(merchItems, merch.size)}
+                <Modal
+                    open={
+                        register &&
+                        registrationOption === "merch_only" &&
+                        merchCartOpen
+                    }
+                    onClose={() => setMerchCartOpen(false)}
+                    title="Review cart & pay"
+                    actions={
+                        <button
+                            type="button"
+                            className="primary"
+                            onClick={() => setMerchCartOpen(false)}
+                        >
+                            Done
+                        </button>
+                    }
+                >
+                    <div className="merch-checkout">
+                        <div className="merch-cart-lines">
+                            <strong>Your order</strong>
+                            <ul>
+                                {merchOrder.map((line) => (
+                                    <li
+                                        key={`${line.item}-${line.size || "one"}`}
+                                    >
+                                        <span>
+                                            {merchOrderSummary([line])}
+                                        </span>
+                                        <strong>
+                                            ₱{merchOrderLineTotal(line)}
+                                        </strong>
+                                    </li>
+                                ))}
+                            </ul>
+                            <div className="merch-cart-total">
+                                <span>Total amount</span>
+                                <strong>₱{merchAmount}</strong>
+                            </div>
+                        </div>
+                        <div className="merch-payment">
+                            <img
+                                className="merch-payment-qr"
+                                src="/gcash-qr.png"
+                                alt="GCash QR code for merch payment"
+                            />
+                            <p className="merch-payee">
+                                <strong>VINCE HERO AÑANA ·</strong>{" "}
+                                <button
+                                    type="button"
+                                    className="link"
+                                    onClick={copyGcashNumber}
+                                    aria-label={
+                                        gcashCopied
+                                            ? "GCash number copied"
+                                            : "Copy GCash number 09156871032"
+                                    }
+                                >
+                                    {gcashCopied
+                                        ? "Copied!"
+                                        : "09156871032"}
+                                </button>
                             </p>
-                        )}
+                        </div>
                         <p className="muted small-text">
-                            VINCE HERO AÑANA ·{" "}
-                            <button
-                                type="button"
-                                className="link"
-                                onClick={copyGcashNumber}
-                                aria-label={
-                                    gcashCopied
-                                        ? "GCash number copied"
-                                        : "Copy GCash number 09156871032"
-                                }
-                            >
-                                {gcashCopied ? "Copied!" : "09156871032"}
-                            </button>
+                            After payment, close this window and attach your
+                            proof of payment in the registration form.
                         </p>
                     </div>
-                )}
+                </Modal>
 
                 {register && (
                     <div className="field-group">
                         <span className="group-label">
                             {registrationOption === "merch_only"
                                 ? merchItems.length
-                                    ? `Proof of payment: merch order (₱${merchTotal(merchItems, merch.size)} total)`
+                                    ? `Proof of payment: merch order (₱${merchAmount} total)`
                                     : "Proof of payment: merch order"
                                 : "Proof of payment: registration fee (shirt included)"}
                         </span>

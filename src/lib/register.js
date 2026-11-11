@@ -98,6 +98,7 @@ export async function submitRegistration(
         sizeFeeProof,
         merchSize,
         merchItems,
+        merchOrder,
         registrationOption,
     },
     onStep = () => {},
@@ -137,6 +138,7 @@ export async function submitRegistration(
                     password,
                     proof: path,
                     sizeFeeProof: sizeFeeProofPath,
+                    merchOrder,
                 }),
             });
         } catch {

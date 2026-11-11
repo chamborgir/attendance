@@ -62,6 +62,45 @@ async function sendApprovalEmail({ to, name, link, merchOnly = false }) {
     }
 }
 
+async function sendRejectionEmail({ to, name, reason }) {
+    const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM } =
+        process.env;
+    if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) {
+        return {
+            ok: false,
+            reason: "Email is not set up on the server (SMTP settings are missing).",
+        };
+    }
+    try {
+        const { default: nodemailer } = await import("nodemailer");
+        const port = Number(SMTP_PORT || 465);
+        const safeReason = esc(reason).replace(/\r?\n/g, "<br>");
+        const transport = nodemailer.createTransport({
+            host: SMTP_HOST,
+            port,
+            secure: port === 465,
+            auth: { user: SMTP_USER, pass: SMTP_PASS },
+        });
+        await transport.sendMail({
+            from: MAIL_FROM || SMTP_USER,
+            to,
+            subject: "Update about your registration",
+            text: `Hi ${name},\n\nUnfortunately, your registration was not approved.\n\nMessage from the organizers:\n${reason}\n\nYou may register again after addressing this issue. If you have questions, please contact the organizers.`,
+            html: `<p>Hi ${esc(name)},</p>
+<p>Unfortunately, your registration was not approved.</p>
+<p><strong>Message from the organizers:</strong></p>
+<p>${safeReason}</p>
+<p>You may register again after addressing this issue. If you have questions, please contact the organizers.</p>`,
+        });
+        return { ok: true };
+    } catch (e) {
+        return {
+            ok: false,
+            reason: e.message || "The email could not be sent.",
+        };
+    }
+}
+
 export default async function handler(req, res) {
     if (req.method !== "POST")
         return res.status(405).json({ error: "Method not allowed" });
@@ -92,8 +131,20 @@ export default async function handler(req, res) {
         return res.status(403).json({ error: "Admins only" });
 
     const { action, id } = req.body || {};
-    if (!id || !["approve", "reject", "resend"].includes(action))
+    const rejectionReason =
+        typeof req.body?.reason === "string" ? req.body.reason.trim() : "";
+    if (
+        !id ||
+        !["approve", "reject", "resend", "resend_rejection"].includes(action)
+    )
         return res.status(400).json({ error: "Unknown action" });
+    if (
+        action === "reject" &&
+        (!rejectionReason || rejectionReason.length > 2000)
+    )
+        return res.status(400).json({
+            error: "A rejection message of 1 to 2000 characters is required.",
+        });
 
     const appUrl = (process.env.APP_URL || req.headers.origin || "").replace(
         /\/$/,
@@ -102,17 +153,24 @@ export default async function handler(req, res) {
 
     // 2. Reject: only a pending application can be rejected, and only one admin can win it
     if (action === "reject") {
-        const { data: rejected } = await admin
+        const { data: rejected, error: rejectError } = await admin
             .from("registrations")
             .update({
                 status: "rejected",
                 reviewed_at: new Date().toISOString(),
                 reviewed_by: caller.user.id,
+                rejection_reason: rejectionReason,
+                rejection_email_sent_at: null,
+                rejection_email_error: null,
             })
             .eq("id", id)
             .eq("status", "pending")
-            .select("id, user_id")
+            .select("id, user_id, email, full_name")
             .maybeSingle();
+        if (rejectError)
+            return res.status(500).json({
+                error: `Could not reject the registration: ${rejectError.message}`,
+            });
         if (!rejected)
             return res
                 .status(409)
@@ -120,7 +178,81 @@ export default async function handler(req, res) {
         // the inactive account is removed, so the person can register again with the same email
         if (rejected.user_id)
             await admin.auth.admin.deleteUser(rejected.user_id).catch(() => {});
-        return res.status(200).json({ ok: true });
+        const sent = await sendRejectionEmail({
+            to: rejected.email,
+            name: rejected.full_name,
+            reason: rejectionReason,
+        });
+        const { error: saveEmailError } = await admin
+            .from("registrations")
+            .update(
+                sent.ok
+                    ? {
+                          rejection_email_sent_at: new Date().toISOString(),
+                          rejection_email_error: null,
+                      }
+                    : { rejection_email_error: sent.reason },
+            )
+            .eq("id", id);
+        if (saveEmailError)
+            console.error(
+                "Could not save rejection email status",
+                saveEmailError,
+            );
+        return res.status(200).json({
+            ok: true,
+            emailed: sent.ok,
+            reason: sent.reason,
+            trackingError: saveEmailError?.message,
+        });
+    }
+
+    if (action === "resend_rejection") {
+        const { data: rejected, error: lookupError } = await admin
+            .from("registrations")
+            .select("email, full_name, rejection_reason")
+            .eq("id", id)
+            .eq("status", "rejected")
+            .maybeSingle();
+        if (lookupError)
+            return res.status(500).json({
+                error: `Could not load the rejection: ${lookupError.message}`,
+            });
+        if (!rejected)
+            return res.status(409).json({
+                error: "Only rejected registrations can receive a rejection email.",
+            });
+        if (!rejected.rejection_reason)
+            return res.status(409).json({
+                error: "This rejection has no saved message to send.",
+            });
+        const sent = await sendRejectionEmail({
+            to: rejected.email,
+            name: rejected.full_name,
+            reason: rejected.rejection_reason,
+        });
+        const { error: saveEmailError } = await admin
+            .from("registrations")
+            .update(
+                sent.ok
+                    ? {
+                          rejection_email_sent_at: new Date().toISOString(),
+                          rejection_email_error: null,
+                      }
+                    : { rejection_email_error: sent.reason },
+            )
+            .eq("id", id);
+        if (saveEmailError)
+            console.error(
+                "Could not save rejection email status",
+                saveEmailError,
+            );
+        return res.status(200).json({
+            ok: true,
+            emailed: sent.ok,
+            reason: sent.reason,
+            trackingError: saveEmailError?.message,
+        });
     }
 
     // 3. Approve: claim the pending application (two admins clicking at once cannot both win)
