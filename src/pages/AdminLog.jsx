@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import {
     ActionBadge,
+    cap,
     ChevCell,
     DEFAULT_FILTERS,
     FilterBar,
